@@ -737,10 +737,32 @@ Reply with JSON only. No markdown or extra text.
         });
     });
 
-    $(document).on('click', '.music-card-play', function () {
-        const url = $(this).attr('data-url');
-        if (url) window.open(url, '_blank', 'noopener,noreferrer');
-    });
+    $(document).on('click', '.music-card-play', function (event) {
+    event.preventDefault();
+    event.stopPropagation();
+
+    const rawUrl = String($(this).attr('data-url') || '').trim();
+    let targetUrl = 'https://music.youtube.com';
+
+    try {
+        const parsed = new URL(rawUrl, 'https://music.youtube.com');
+        if (parsed.hostname === 'music.youtube.com' || parsed.hostname.endsWith('.music.youtube.com')) {
+            targetUrl = parsed.toString();
+        }
+    } catch {
+        targetUrl = 'https://music.youtube.com';
+    }
+
+    // PWA 웹앱이 _blank를 가로채는 환경 대비: <a> 클릭 후 실패 시 직접 이동
+    const link = document.createElement('a');
+    link.href = targetUrl;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+});
+
 
     $(document).on('click', '.music-card-history', function (event) {
         event.stopPropagation();
