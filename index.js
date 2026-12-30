@@ -1,6 +1,6 @@
 /**
- * Based on Character Music Player
-github.com/dayeom295-eng/character-music-player
+ * Character Music Player (YT Music)
+ * v3.9.1 - Force YT API diagnostic toast & bypass exhausted cache during test
  */
 
 (async function () {
@@ -279,7 +279,7 @@ github.com/dayeom295-eng/character-music-player
 
         bindCardEvents();
         eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-        console.log('[' + EXTENSION_NAME + '] Loaded v3.9');
+        console.log('[' + EXTENSION_NAME + '] Loaded v3.9.1');
     }
 
     function getConnectionProfiles() {
@@ -711,19 +711,21 @@ github.com/dayeom295-eng/character-music-player
             channelTitle: '',
         };
 
-        // 썸네일 OFF면 YouTube Data API를 호출하지 않아 쿼터를 아낌
         if (settings.showThumbnail === false) {
             return searchFallback;
         }
 
         const keys = parseApiKeys(rawApiKeys);
-        if (!keys.length) return searchFallback;
+        if (!keys.length) {
+            toastr.warning('YT 키가 비어있음', 'ytmusic', { timeOut: 5000 });
+            return searchFallback;
+        }
 
-        const exhausted = getExhaustedKeySet();
-        const candidates = keys.filter(k => !exhausted.has(k));
-        if (!candidates.length) return searchFallback;
+        // 임시: exhausted 기록 무시하고 모든 키 직접 테스트
+        const candidates = keys;
 
-        for (const key of candidates) {
+        for (let i = 0; i < candidates.length; i++) {
+            const key = candidates[i];
             try {
                 const params = new URLSearchParams({
                     part: 'snippet',
@@ -743,27 +745,41 @@ github.com/dayeom295-eng/character-music-player
 
                 if (isQuotaError) {
                     markKeyExhausted(key);
+                    toastr.warning('YT #' + (i + 1) + ' 쿼터 초과 (' + res.status + ')', 'ytmusic', { timeOut: 6000 });
                     continue;
                 }
 
-                if (!res.ok || data.error) continue;
+                if (!res.ok || data.error) {
+                    toastr.warning(
+                        'YT #' + (i + 1) + ' ' + res.status + ': ' + (data?.error?.message || reason || 'error'),
+                        'ytmusic',
+                        { timeOut: 6000 }
+                    );
+                    continue;
+                }
 
                 const item = data.items?.[0];
                 const videoId = item?.id?.videoId;
-                if (!videoId) return searchFallback;
+                if (!videoId) {
+                    toastr.warning('YT #' + (i + 1) + ' videoId 없음', 'ytmusic', { timeOut: 5000 });
+                    return searchFallback;
+                }
 
                 const thumbs = item?.snippet?.thumbnails || {};
                 const thumbnail = thumbs.high?.url || thumbs.medium?.url || thumbs.default?.url || null;
 
-                // 재생은 YouTube Music 검색 링크로 통일하고 썸네일만 활용
                 return {
                     videoId: null,
                     watchUrl: searchFallback.watchUrl,
                     thumbnail,
                     channelTitle: item?.snippet?.channelTitle || '',
                 };
-            } catch {
-                // Silent fallback to next key or search link
+            } catch (err) {
+                toastr.warning(
+                    'YT #' + (i + 1) + ' fetch err: ' + (err?.name || 'Error') + ' ' + (err?.message || ''),
+                    'ytmusic',
+                    { timeOut: 6000 }
+                );
             }
         }
 
