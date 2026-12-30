@@ -1,6 +1,6 @@
 /**
- * Character Music Player (YT Music)
- * v3.9.1 - Force YT API diagnostic toast & bypass exhausted cache during test
+ * Based on Character Music Player
+github.com/dayeom295-eng/character-music-player
  */
 
 (async function () {
@@ -279,7 +279,7 @@
 
         bindCardEvents();
         eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-        console.log('[' + EXTENSION_NAME + '] Loaded v3.9.1');
+        console.log('[' + EXTENSION_NAME + '] Loaded v3.9.2');
     }
 
     function getConnectionProfiles() {
@@ -721,7 +721,6 @@
             return searchFallback;
         }
 
-        // 임시: exhausted 기록 무시하고 모든 키 직접 테스트
         const candidates = keys;
 
         for (let i = 0; i < candidates.length; i++) {
