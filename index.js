@@ -1,6 +1,7 @@
 /**
- * Character Music Player
- * v2.9 - YouTube Music only, English prompts/triggers, error toasts, dark cards & settings
+ * Character Music Player (YT Music)
+ * v3.0 - Multi YouTube API key rotation, album cover restored, watch?v= direct link,
+ *        English prompts/triggers, error toasts, full dark mode
  */
 
 (async function () {
@@ -16,6 +17,8 @@
 
     const DEFAULT_SETTINGS = Object.freeze({
         enabled: true,
+        youtubeApiKey: '',
+        youtubeQuotaState: { date: '', exhausted: [] },
         cooldownMinutes: 3,
         triggerSensitivity: 'high',
         triggerSensitivityVersion: 2,
@@ -62,7 +65,7 @@
             saveSettingsDebounced();
         }
         for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
-            if (!Object.hasOwn(s, k)) s[k] = v;
+            if (!Object.hasOwn(s, k)) s[k] = structuredClone(v);
         }
         return s;
     }
@@ -118,6 +121,10 @@
             getSettings().enabled = this.checked;
             saveSettingsDebounced();
         });
+        $('#cmp-apikey').val(s.youtubeApiKey || '').on('input', function () {
+            getSettings().youtubeApiKey = this.value.trim();
+            saveSettingsDebounced();
+        });
         $('#cmp-cooldown').val(s.cooldownMinutes).on('input', function () {
             getSettings().cooldownMinutes = Math.max(1, parseInt(this.value, 10) || 3);
             saveSettingsDebounced();
@@ -150,6 +157,7 @@
             saveSettingsDebounced();
         });
 
+        $('#cmp-help-toggle').on('click', () => $('#cmp-help-box').slideToggle(200));
         $('#cmp-ai-help-toggle').on('click', () => $('#cmp-ai-box').slideToggle(200));
 
         function toggleCustomFields(val) {
@@ -200,7 +208,7 @@
                     toastr.warning('Model did not return valid JSON.', 'Music Player Warning');
                     return;
                 }
-                const videoInfo = await searchYouTube(parsed);
+                const videoInfo = await searchYouTube(parsed, getSettings().youtubeApiKey);
                 toastr.success('Connected! Showing card.', 'Music Player');
                 renderCard(parsed, videoInfo, { name2: 'Tester' }, getSettings().cardStyle || 'chip', false);
                 $('#cmp-panel').removeClass('cmp-panel-open');
@@ -218,7 +226,7 @@
         }
 
         eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-        console.log(`[${EXTENSION_NAME}] Loaded v2.9 ✅`);
+        console.log(`[${EXTENSION_NAME}] Loaded v3.0 ✅`);
     }
 
     function getConnectionProfiles() {
@@ -487,9 +495,9 @@
             const musicInfo = await requestMusic(text, context);
             if (!musicInfo) return;
 
-            const videoInfo = await searchYouTube(musicInfo);
+            const videoInfo = await searchYouTube(musicInfo, s.youtubeApiKey);
             if (!hasArtistName(musicInfo.artist)) {
-                musicInfo.artist = 'Unknown Artist';
+                musicInfo.artist = videoInfo.channelTitle || 'Unknown Artist';
             }
             renderCard(musicInfo, videoInfo, context, s.cardStyle || 'chip');
             lastCardTime = Date.now();
@@ -648,21 +656,125 @@ Reply with JSON only. No markdown or extra text.
         saveSettingsDebounced();
     }
 
-    async function searchYouTube(musicInfo) {
-        const queryText = `${musicInfo?.title || ''} ${musicInfo?.artist || ''}`.trim();
-        const q = encodeURIComponent(queryText);
-        return {
+    // ── YouTube Data API v3 멀티 키 자동 전환 + 앨범커버 + watch?v= 직접 재생 ──
+    function parseApiKeys(raw) {
+        return String(raw || '')
+            .split(/[\n,]+/)
+            .map(k => k.trim())
+            .filter(Boolean);
+    }
+
+    function getPtDateKey() {
+        return new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'America/Los_Angeles',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit',
+        }).format(new Date());
+    }
+
+    function getExhaustedKeySet() {
+        const s = getSettings();
+        const today = getPtDateKey();
+        if (!s.youtubeQuotaState || s.youtubeQuotaState.date !== today) {
+            s.youtubeQuotaState = { date: today, exhausted: [] };
+            saveSettingsDebounced();
+        }
+        return new Set(s.youtubeQuotaState.exhausted);
+    }
+
+    function markKeyExhausted(key) {
+        const s = getSettings();
+        const set = getExhaustedKeySet();
+        set.add(key);
+        s.youtubeQuotaState.exhausted = [...set];
+        saveSettingsDebounced();
+    }
+
+    async function searchYouTube(musicInfo, rawApiKeys) {
+        const queryText = [musicInfo?.title, musicInfo?.artist]
+            .map(v => String(v || '').trim())
+            .filter(Boolean)
+            .join(' ');
+        const q = encodeURIComponent(queryText || 'music');
+        const searchFallback = {
             videoId: null,
             watchUrl: `[https://music.youtube.com/search?q=$](https://music.youtube.com/search?q=$){q}`,
             thumbnail: null,
             channelTitle: '',
         };
+
+        const keys = parseApiKeys(rawApiKeys);
+        if (!keys.length) return searchFallback;
+
+        const exhausted = getExhaustedKeySet();
+        const candidates = keys.filter(k => !exhausted.has(k));
+
+        if (!candidates.length) {
+            toastr.warning('All YouTube API keys are exhausted for today. Falling back to search link.', 'Music Player');
+            return searchFallback;
+        }
+
+        for (let i = 0; i < candidates.length; i++) {
+            const key = candidates[i];
+            const keyIndex = keys.indexOf(key) + 1;
+            try {
+                const url =
+                    `[https://www.googleapis.com/youtube/v3/search](https://www.googleapis.com/youtube/v3/search)` +
+                    `?part=snippet&q=${encodeURIComponent(`${queryText} topic audio`)}` +
+                    `&type=video&videoCategoryId=10&maxResults=1&key=${encodeURIComponent(key)}`;
+                const res = await fetchWithTimeout(url, {}, 10000);
+                const data = await res.json().catch(() => ({}));
+
+                const reason = data?.error?.errors?.[0]?.reason || '';
+                const isQuotaError =
+                    (res.status === 403 && (reason === 'quotaExceeded' || reason === 'dailyLimitExceeded')) ||
+                    res.status === 429;
+
+                if (isQuotaError) {
+                    markKeyExhausted(key);
+                    const hasNext = i < candidates.length - 1;
+                    toastr.info(
+                        hasNext
+                            ? `YouTube API key #${keyIndex} quota exceeded. Switching to next key.`
+                            : `YouTube API key #${keyIndex} quota exceeded. No keys left.`,
+                        'Music Player'
+                    );
+                    continue;
+                }
+
+                if (!res.ok || data.error) {
+                    console.warn(`[${EXTENSION_NAME}] YouTube API error (key #${keyIndex}):`, data?.error || res.status);
+                    continue;
+                }
+
+                const item = data.items?.[0];
+                const videoId = item?.id?.videoId;
+                if (!videoId) return searchFallback;
+
+                const thumbs = item?.snippet?.thumbnails || {};
+                const thumbnail = thumbs.high?.url || thumbs.medium?.url || thumbs.default?.url || null;
+
+                return {
+                    videoId,
+                    watchUrl: `[https://music.youtube.com/watch?v=$](https://music.youtube.com/watch?v=$){videoId}`,
+                    thumbnail,
+                    channelTitle: item?.snippet?.channelTitle || '',
+                };
+            } catch (err) {
+                console.warn(`[${EXTENSION_NAME}] YouTube search failed (key #${keyIndex}):`, err);
+            }
+        }
+
+        toastr.warning('YouTube API lookup failed. Falling back to search link.', 'Music Player');
+        return searchFallback;
     }
 
     function renderCard(musicInfo, videoInfo, context, style, recordHistory = true) {
         const charName = context.name2 || 'Character';
         const cardId = `cmp-card-${Date.now()}`;
         const watchUrl = videoInfo?.watchUrl || '[https://music.youtube.com](https://music.youtube.com)';
+        const thumb = videoInfo?.thumbnail || null;
 
         const historyBtn = `<button class="music-card-history" title="Recent tracks" aria-label="Recent tracks"><i class="fa-solid fa-clock-rotate-left"></i></button>`;
         const minBtn = `<button class="music-card-minimize" title="Minimize">−</button>`;
@@ -672,28 +784,50 @@ Reply with JSON only. No markdown or extra text.
 
         const titleEsc = escapeHtml(musicInfo.title);
         const artistEsc = escapeHtml(musicInfo.artist);
+        const thumbEsc = thumb ? escapeHtml(thumb) : '';
         let card = '';
 
         if (style === 'chip') {
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-chip"><span class="chip-dot"></span><div class="chip-info"><span class="chip-title">${titleEsc}</span><span class="chip-sep">·</span><span class="chip-artist">${artistEsc}</span></div>${controls}</div></div>`;
+            const artHtml = thumb
+                ? `<img class="chip-cover" src="${thumbEsc}" alt="" />`
+                : `<span class="chip-dot"></span>`;
+            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-chip">${artHtml}<div class="chip-info"><span class="chip-title">${titleEsc}</span><span class="chip-sep">·</span><span class="chip-artist">${artistEsc}</span></div>${controls}</div></div>`;
         } else if (style === 'strip') {
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-strip"><div class="strip-bar"></div><div class="strip-info"><div class="strip-title">${titleEsc}</div><div class="strip-artist">${artistEsc}</div></div>${controls}</div></div>`;
+            const artHtml = thumb
+                ? `<img class="strip-cover" src="${thumbEsc}" alt="" />`
+                : `<div class="strip-bar"></div>`;
+            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-strip">${artHtml}<div class="strip-info"><div class="strip-title">${titleEsc}</div><div class="strip-artist">${artistEsc}</div></div>${controls}</div></div>`;
         } else if (style === 'cassette') {
             card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-cassette"><div class="cassette-reel cassette-reel-left"></div><div class="cassette-info"><div class="cassette-label">MIXTAPE</div><div class="cassette-title">${titleEsc}</div><div class="cassette-artist">${artistEsc}</div></div><div class="cassette-reel cassette-reel-right"></div>${controls}</div></div>`;
         } else if (style === 'minimal') {
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-minimal"><div class="minimal-cover minimal-cover-placeholder"><i class="fa-solid fa-music"></i></div><div class="minimal-info"><div class="minimal-title">${titleEsc}</div><div class="minimal-artist">${artistEsc}</div></div>${controls}</div></div>`;
+            const artHtml = thumb
+                ? `<img class="minimal-cover" src="${thumbEsc}" alt="" />`
+                : `<div class="minimal-cover minimal-cover-placeholder"><i class="fa-solid fa-music"></i></div>`;
+            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-minimal">${artHtml}<div class="minimal-info"><div class="minimal-title">${titleEsc}</div><div class="minimal-artist">${artistEsc}</div></div>${controls}</div></div>`;
         } else if (style === 'neon') {
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-aurora"><div class="aurora-art"><div class="aurora-cover aurora-cover-placeholder"><i class="fa-solid fa-music"></i></div></div><div class="aurora-info"><div class="aurora-label"><span></span> NOW PLAYING</div><div class="aurora-title">${titleEsc}</div><div class="aurora-artist">${artistEsc}</div></div>${controls}</div></div>`;
+            const artHtml = thumb
+                ? `<img class="aurora-cover" src="${thumbEsc}" alt="" />`
+                : `<div class="aurora-cover aurora-cover-placeholder"><i class="fa-solid fa-music"></i></div>`;
+            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-aurora"><div class="aurora-art">${artHtml}</div><div class="aurora-info"><div class="aurora-label"><span></span> NOW PLAYING</div><div class="aurora-title">${titleEsc}</div><div class="aurora-artist">${artistEsc}</div></div>${controls}</div></div>`;
         } else if (style === 'deck') {
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-studio"><div class="studio-art"><div class="studio-cover studio-cover-placeholder"><i class="fa-solid fa-compact-disc"></i></div><div class="studio-vinyl"></div></div><div class="studio-info"><div class="studio-label">SELECTED TRACK</div><div class="studio-title">${titleEsc}</div><div class="studio-artist">${artistEsc}</div></div>${controls}</div></div>`;
+            const artHtml = thumb
+                ? `<img class="studio-cover" src="${thumbEsc}" alt="" />`
+                : `<div class="studio-cover studio-cover-placeholder"><i class="fa-solid fa-compact-disc"></i></div>`;
+            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-studio"><div class="studio-art">${artHtml}<div class="studio-vinyl"></div></div><div class="studio-info"><div class="studio-label">SELECTED TRACK</div><div class="studio-title">${titleEsc}</div><div class="studio-artist">${artistEsc}</div></div>${controls}</div></div>`;
         } else if (style === 'retro') {
             card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-ipod"><div class="ipod-icon">🎵</div><div class="ipod-screen"><div class="ipod-text"><b>${titleEsc}</b> — ${artistEsc}</div></div>${controls}</div></div>`;
         } else if (style === 'text') {
             card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-airpods"><div class="airpods-icon"><i class="fa-solid fa-headphones"></i></div><div class="airpods-screen"><div class="airpods-text"><b>${titleEsc}</b> — ${artistEsc}</div></div>${controls}</div></div>`;
         } else if (style === 'mini') {
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-lp"><div class="lp-container"><div class="lp-cover placeholder"><i class="fa-solid fa-music"></i></div><div class="lp-hole"></div></div><div class="lp-info"><div class="lp-title">${titleEsc}</div><div class="lp-artist">${artistEsc}</div></div>${controls}</div></div>`;
+            const artHtml = thumb
+                ? `<img class="lp-cover" src="${thumbEsc}" alt="" />`
+                : `<div class="lp-cover placeholder"><i class="fa-solid fa-music"></i></div>`;
+            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-lp"><div class="lp-container">${artHtml}<div class="lp-hole"></div></div><div class="lp-info"><div class="lp-title">${titleEsc}</div><div class="lp-artist">${artistEsc}</div></div>${controls}</div></div>`;
         } else {
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card"><div class="music-card-thumbnail-placeholder"><i class="fa-solid fa-music"></i></div><div class="music-card-info"><div class="music-card-label">${escapeHtml(charName)} · NOW PLAYING</div><div class="music-card-title">${titleEsc}</div><div class="music-card-artist">${artistEsc}</div></div>${controls}</div></div>`;
+            const artHtml = thumb
+                ? `<img class="music-card-thumbnail" src="${thumbEsc}" alt="" />`
+                : `<div class="music-card-thumbnail-placeholder"><i class="fa-solid fa-music"></i></div>`;
+            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card">${artHtml}<div class="music-card-info"><div class="music-card-label">${escapeHtml(charName)} · NOW PLAYING</div><div class="music-card-title">${titleEsc}</div><div class="music-card-artist">${artistEsc}</div></div>${controls}</div></div>`;
         }
 
         if ($('#cmp-floating-container').length === 0) {
@@ -738,31 +872,29 @@ Reply with JSON only. No markdown or extra text.
     });
 
     $(document).on('click', '.music-card-play', function (event) {
-    event.preventDefault();
-    event.stopPropagation();
+        event.preventDefault();
+        event.stopPropagation();
 
-    const rawUrl = String($(this).attr('data-url') || '').trim();
-    let targetUrl = 'https://music.youtube.com';
+        const rawUrl = String($(this).attr('data-url') || '').trim();
+        let targetUrl = '[https://music.youtube.com](https://music.youtube.com)';
 
-    try {
-        const parsed = new URL(rawUrl, 'https://music.youtube.com');
-        if (parsed.hostname === 'music.youtube.com' || parsed.hostname.endsWith('.music.youtube.com')) {
-            targetUrl = parsed.toString();
+        try {
+            const parsed = new URL(rawUrl, '[https://music.youtube.com](https://music.youtube.com)');
+            if (parsed.hostname === 'music.youtube.com' || parsed.hostname.endsWith('.music.youtube.com')) {
+                targetUrl = parsed.toString();
+            }
+        } catch {
+            targetUrl = '[https://music.youtube.com](https://music.youtube.com)';
         }
-    } catch {
-        targetUrl = 'https://music.youtube.com';
-    }
 
-    // PWA 웹앱이 _blank를 가로채는 환경 대비: <a> 클릭 후 실패 시 직접 이동
-    const link = document.createElement('a');
-    link.href = targetUrl;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-});
-
+        const link = document.createElement('a');
+        link.href = targetUrl;
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+    });
 
     $(document).on('click', '.music-card-history', function (event) {
         event.stopPropagation();
