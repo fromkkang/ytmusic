@@ -25,6 +25,14 @@
                 </label>
             </div>
 
+            <div class="cmp-row-toggle">
+                <span class="cmp-row-label">앨범커버(썸네일) 표시</span>
+                <label class="cmp-switch">
+                    <input type="checkbox" id="cmp-show-thumbnail" />
+                    <span class="cmp-switch-track"></span>
+                </label>
+            </div>
+
             <div class="cmp-section cmp-profile-section">
                 <div class="cmp-label-wrapper">
                     <div class="cmp-label">음악 추천 API 연결</div>
@@ -63,11 +71,11 @@
                     </button>
                 </div>
                 <div id="cmp-help-box" class="cmp-help-content">
-                    <div style="font-weight:700; margin-bottom:6px; color:#f4f4f7;">앨범커버 & 바로 재생(watch?v=)용</div>
+                    <div style="font-weight:700; margin-bottom:6px; color:#f4f4f7;">앨범커버(썸네일) 전용</div>
                     <div style="line-height:1.5; color:#b5b5c2;">
-                        • 키를 <b>줄바꿈 또는 쉼표</b>로 여러 개 입력하면 쿼터 초과 시 다음 키로 자동 전환됩니다.<br />
-                        • 같은 프로젝트의 키는 쿼터를 공유하므로, 분산하려면 <b>서로 다른 프로젝트</b>에서 발급하세요.<br />
-                        • 모든 키가 소진되거나 비어 있으면 검색 링크로 자동 폴백됩니다.
+                        • <b>앨범커버(썸네일) 표시</b>를 끄면 API를 호출하지 않아 쿼터가 소모되지 않습니다.<br />
+                        • 재생은 YouTube Music 검색 링크(<code>music.youtube.com/search?q=</code>)로 열립니다.<br />
+                        • 키를 <b>줄바꿈 또는 쉼표</b>로 여러 개 입력하면 쿼터 초과 시 다음 키로 자동 전환됩니다.
                     </div>
                 </div>
                 <textarea id="cmp-apikey" class="cmp-input cmp-textarea" rows="2" placeholder="AIza... (줄바꿈/쉼표로 예비 키 여러 개 입력 가능)" autocomplete="off"></textarea>
