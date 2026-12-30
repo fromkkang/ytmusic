@@ -2,7 +2,6 @@
  * Based on Character Music Player
 github.com/dayeom295-eng/character-music-player
  */
-
 (async function () {
     const {
         eventSource,
@@ -93,66 +92,21 @@ github.com/dayeom295-eng/character-music-player
     }
 
     function injectFloatingWidgetStyles() {
-        if ($('#cmp-v4-runtime-style').length) return;
+        $('#cmp-v4-runtime-style').remove();
         const css = `
             #cmp-floating-container {
                 position: fixed !important;
                 z-index: 9999 !important;
-                flex-direction: column;
-                align-items: stretch;
-                transform-origin: top left;
-                touch-action: manipulation;
+                transform-origin: top left !important;
             }
             .cmp-widget-shell {
-                position: relative;
-                display: flex;
-                flex-direction: column;
-                align-items: stretch;
-            }
-            .music-card-drag {
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                height: 16px;
-                margin-bottom: 2px;
-                border-radius: 10px 10px 4px 4px;
-                background: rgba(20, 20, 26, 0.72);
-                backdrop-filter: blur(8px);
                 cursor: grab;
                 touch-action: none;
                 user-select: none;
                 -webkit-user-select: none;
             }
-            .music-card-drag::before {
-                content: '';
-                width: 34px;
-                height: 4px;
-                border-radius: 999px;
-                background: rgba(255, 255, 255, 0.45);
-            }
-            .music-card-drag.is-dragging {
+            .cmp-widget-shell.is-dragging {
                 cursor: grabbing;
-                background: rgba(45, 45, 60, 0.9);
-            }
-            .cmp-resize-handle {
-                position: absolute;
-                right: -4px;
-                bottom: -4px;
-                width: 22px;
-                height: 22px;
-                border-radius: 50%;
-                background: rgba(30, 30, 40, 0.85);
-                border: 1px solid rgba(255, 255, 255, 0.28);
-                color: rgba(255, 255, 255, 0.85);
-                font-size: 11px;
-                display: flex;
-                align-items: center;
-                justify-content: center;
-                cursor: nwse-resize;
-                touch-action: none;
-                user-select: none;
-                -webkit-user-select: none;
-                z-index: 5;
             }
         `;
         $('head').append(`<style id="cmp-v4-runtime-style">${css}</style>`);
@@ -164,7 +118,7 @@ github.com/dayeom295-eng/character-music-player
         s = s.replace(/\[[^\]]*\]\s*\(\s*https?:\/\/[^)\s]*\)/gi, ' ');
         s = s.replace(/https?:\/\/music\.youtube\.com\/search\?[^\s)"\]]*/gi, ' ');
         s = s.replace(/https?:\/\/(?:www\.)?youtube\.com\/results\?[^\s)"\]]*/gi, ' ');
-        s = s.replace(/\[+|\]+/g, ' ');
+        s = s.replace(/\[+\vert{}\]+/g, ' ');
         return s.replace(/\s+/g, ' ').trim();
     }
 
@@ -182,19 +136,18 @@ github.com/dayeom295-eng/character-music-player
         injectFloatingWidgetStyles();
 
         const htmlText = await $.get('scripts/extensions/third-party/' + EXTENSION_NAME + '/settings.html');
-        const $html = $(htmlText);
+        const $html =$(htmlText);
 
         $('body').append($html.filter('#cmp-panel'));
 
         const menuBtnHtml = $html.filter('#cmp-open-btn-wrapper').html();
 
         const attachWandButton = () => {
-            const $menu = $('#extensionsMenu');
+            const $menu =$('#extensionsMenu');
             if (!$menu.length) return false;
             if ($menu.find('#cmp-open-btn').length > 0) return true;
 
-            $menu.append(menuBtnHtml);
-            $menu.find('#cmp-open-btn').off('click.cmpWand keydown.cmpWand')
+            $menu.append(menuBtnHtml);$menu.find('#cmp-open-btn').off('click.cmpWand keydown.cmpWand')
                 .on('click.cmpWand', function (e) {
                     e.stopPropagation();
                     const panel = $('#cmp-panel');
@@ -202,8 +155,7 @@ github.com/dayeom295-eng/character-music-player
                         panel.removeClass('cmp-panel-open');
                     } else {
                         panel.addClass('cmp-panel-open');
-                        $menu.hide();
-                        $('#extensionsMenuButton').removeClass('active');
+                        $menu.hide();$('#extensionsMenuButton').removeClass('active');
                     }
                 })
                 .on('keydown.cmpWand', function (e) {
@@ -233,8 +185,7 @@ github.com/dayeom295-eng/character-music-player
                 }
             }
             if ($('.cmp-history-popover').length) {
-                if (!$(e.target).closest('.cmp-history-popover').length && !$(e.target).closest('.music-card-history').length) {
-                    $('.cmp-history-popover').remove();
+                if (!$(e.target).closest('.cmp-history-popover').length && !$(e.target).closest('.music-card-history').length) {$('.cmp-history-popover').remove();
                 }
             }
         });
@@ -281,6 +232,16 @@ github.com/dayeom295-eng/character-music-player
         });
         $('#cmp-cardstyle').val(s.cardStyle || 'chip').on('change', function () {
             getSettings().cardStyle = this.value;
+            saveSettingsDebounced();
+        });
+
+        const initScale = clampScale(s.widgetScale);
+        $('#cmp-scale-value').text(Math.round(initScale * 100) + '%');
+        $('#cmp-widget-scale').val(initScale).on('input change', function () {
+            const val = clampScale(this.value);
+            getSettings().widgetScale = val;
+            $('#cmp-scale-value').text(Math.round(val * 100) + '%');
+            applyWidgetPositionAndScale();
             saveSettingsDebounced();
         });
 
@@ -361,7 +322,7 @@ github.com/dayeom295-eng/character-music-player
                     target === 'youtube'
                         ? (videoInfo?.videoId ? 'YouTube 직접 연결 성공 (API 사용)' : 'YouTube 검색 폴백')
                         : 'YouTube Music 검색 연결 (API 미사용)',
-                    'Music Player Test [v4.0]',
+                    'Music Player Test [v4.1]',
                     { timeOut: 5000 }
                 );
                 renderCard(parsed, videoInfo, { name2: 'Tester' }, currentSettings.cardStyle || 'chip', false);
@@ -381,7 +342,7 @@ github.com/dayeom295-eng/character-music-player
 
         bindCardEvents();
         eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-        console.log('[' + EXTENSION_NAME + '] Loaded v4.0');
+        console.log('[' + EXTENSION_NAME + '] Loaded v4.1');
     }
 
     function getConnectionProfiles() {
@@ -833,12 +794,10 @@ github.com/dayeom295-eng/character-music-player
             channelTitle: '',
         };
 
-        // YouTube Music 모드면 API 키를 전혀 쓰지 않고 바로 검색 URL 반환
         if (target === 'ytmusic') {
             return fallback;
         }
 
-        // YouTube 모드: 원본과 동일하게 API로 videoId + 썸네일 조회
         const keys = parseApiKeys(rawApiKeys);
         if (!keys.length) return fallback;
 
@@ -917,26 +876,30 @@ github.com/dayeom295-eng/character-music-player
 
     function applyWidgetPositionAndScale() {
         const s = getSettings();
-        const $container = $('#cmp-floating-container');
-        if (!$container.length) return;
+        const el = document.getElementById('cmp-floating-container');
+        if (!el) return;
 
         const scale = clampScale(s.widgetScale);
-        $container.css('transform', `scale(${scale})`);
+        el.style.setProperty('transform', `scale(${scale})`, 'important');
 
         const pos = s.widgetPosition;
         if (pos && pos.version === 4 && Number.isFinite(pos.x) && Number.isFinite(pos.y)) {
-            const rect = $container[0].getBoundingClientRect();
-            const marginX = 8 / window.innerWidth;
-            const marginY = 8 / window.innerHeight;
-            const maxX = Math.max(marginX, 1 - rect.width / window.innerWidth - marginX);
-            const maxY = Math.max(marginY, 1 - rect.height / window.innerHeight - marginY);
-            const x = Math.max(marginX, Math.min(maxX, pos.x));
-            const y = Math.max(marginY, Math.min(maxY, pos.y));
-            $container.css({ left: `${x * 100}%`, top: `${y * 100}%`, right: 'auto', bottom: 'auto' });
+            const rect = el.getBoundingClientRect();
+            const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+            const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+            const leftPx = Math.max(8, Math.min(maxLeft, pos.x * window.innerWidth));
+            const topPx = Math.max(8, Math.min(maxTop, pos.y * window.innerHeight));
+            el.style.setProperty('left', `${leftPx}px`, 'important');
+            el.style.setProperty('top', `${topPx}px`, 'important');
+            el.style.setProperty('right', 'auto', 'important');
+            el.style.setProperty('bottom', 'auto', 'important');
         } else {
-            const rect = $container[0].getBoundingClientRect();
+            const rect = el.getBoundingClientRect();
             const leftPx = Math.max(8, (window.innerWidth - rect.width) / 2);
-            $container.css({ left: `${leftPx}px`, top: '65px', right: 'auto', bottom: 'auto' });
+            el.style.setProperty('left', `${leftPx}px`, 'important');
+            el.style.setProperty('top', '65px', 'important');
+            el.style.setProperty('right', 'auto', 'important');
+            el.style.setProperty('bottom', 'auto', 'important');
         }
     }
 
@@ -1005,9 +968,7 @@ github.com/dayeom295-eng/character-music-player
 
         const card =
             '<div class="music-card-wrapper cmp-widget-shell" id="' + cardId + '">' +
-                '<div class="music-card-drag" title="Drag to move"></div>' +
                 innerCard +
-                '<div class="cmp-resize-handle" title="Drag to resize">⤢</div>' +
             '</div>';
 
         if ($('#cmp-floating-container').length === 0) {
@@ -1097,39 +1058,54 @@ github.com/dayeom295-eng/character-music-player
             });
         });
 
-        // 모바일/PC 공통 상단 바 드래그 이동
-        $(document).off('pointerdown.cmpDrag').on('pointerdown.cmpDrag', '.music-card-drag', function (event) {
-            const pointerEvent = event.originalEvent || event;
-            event.preventDefault();
-            event.stopPropagation();
+        const getClientPoint = (ev) => {
+            if (ev.touches && ev.touches.length) return { x: ev.touches[0].clientX, y: ev.touches[0].clientY };
+            if (ev.changedTouches && ev.changedTouches.length) return { x: ev.changedTouches[0].clientX, y: ev.changedTouches[0].clientY };
+            return { x: ev.clientX, y: ev.clientY };
+        };
 
-            const $container = $('#cmp-floating-container');
-            const handle = event.currentTarget;
-            const container = $container[0];
-            const startRect = container.getBoundingClientRect();
-            const offsetX = pointerEvent.clientX - startRect.left;
-            const offsetY = pointerEvent.clientY - startRect.top;
+        // 카드 본체(버튼 제외) 드래그 이동 — 모바일 터치 + PC 마우스 공용
+        $(document).off('.cmpResize');
+        $(document).off('.cmpDrag').on('touchstart.cmpDrag mousedown.cmpDrag', '.cmp-widget-shell', function (event) {
+            if ($(event.target).closest('button, a, .cmp-history-popover').length) return;
+            const rawEvent = event.originalEvent || event;
+            if (rawEvent.type === 'mousedown' && rawEvent.button !== 0) return;
+
+            const el = document.getElementById('cmp-floating-container');
+            if (!el) return;
+
+            const startPt = getClientPoint(rawEvent);
+            const startRect = el.getBoundingClientRect();
+            const offsetX = startPt.x - startRect.left;
+            const offsetY = startPt.y - startRect.top;
             let hasMoved = false;
 
-            handle.setPointerCapture?.(pointerEvent.pointerId);
+            const $shell = $(this);
 
-            const move = (moveEvent) => {
-                moveEvent.preventDefault();
+            const move = (moveEv) => {
+                const pt = getClientPoint(moveEv);
+                if (!hasMoved && Math.hypot(pt.x - startPt.x, pt.y - startPt.y) < 5) return;
+                if (moveEv.cancelable) moveEv.preventDefault();
                 hasMoved = true;
-                $(handle).addClass('is-dragging');
+                $shell.addClass('is-dragging');
                 const maxLeft = Math.max(8, window.innerWidth - startRect.width - 8);
                 const maxTop = Math.max(8, window.innerHeight - startRect.height - 8);
-                const nextLeft = Math.max(8, Math.min(maxLeft, moveEvent.clientX - offsetX));
-                const nextTop = Math.max(8, Math.min(maxTop, moveEvent.clientY - offsetY));
-                $container.css({ left: `${nextLeft}px`, top: `${nextTop}px`, right: 'auto', bottom: 'auto' });
+                const nextLeft = Math.max(8, Math.min(maxLeft, pt.x - offsetX));
+                const nextTop = Math.max(8, Math.min(maxTop, pt.y - offsetY));
+                el.style.setProperty('left', `${nextLeft}px`, 'important');
+                el.style.setProperty('top', `${nextTop}px`, 'important');
+                el.style.setProperty('right', 'auto', 'important');
+                el.style.setProperty('bottom', 'auto', 'important');
             };
 
             const end = () => {
-                window.removeEventListener('pointermove', move);
-                window.removeEventListener('pointerup', end);
-                window.removeEventListener('pointercancel', end);
+                window.removeEventListener('touchmove', move);
+                window.removeEventListener('mousemove', move);
+                window.removeEventListener('touchend', end);
+                window.removeEventListener('touchcancel', end);
+                window.removeEventListener('mouseup', end);
                 if (hasMoved) {
-                    const next = container.getBoundingClientRect();
+                    const next = el.getBoundingClientRect();
                     getSettings().widgetPosition = {
                         x: Math.max(0, Math.min(1, next.left / window.innerWidth)),
                         y: Math.max(0, Math.min(1, next.top / window.innerHeight)),
@@ -1137,47 +1113,14 @@ github.com/dayeom295-eng/character-music-player
                     };
                     saveSettingsDebounced();
                 }
-                $('.music-card-drag').removeClass('is-dragging');
+                $shell.removeClass('is-dragging');
             };
 
-            window.addEventListener('pointermove', move, { passive: false });
-            window.addEventListener('pointerup', end, { once: true });
-            window.addEventListener('pointercancel', end, { once: true });
-        });
-
-        // 모바일/PC 공통 우측 하단 크기 조절
-        $(document).off('pointerdown.cmpResize').on('pointerdown.cmpResize', '.cmp-resize-handle', function (event) {
-            const pointerEvent = event.originalEvent || event;
-            event.preventDefault();
-            event.stopPropagation();
-
-            const $container = $('#cmp-floating-container');
-            const handle = event.currentTarget;
-            const startX = pointerEvent.clientX;
-            const startY = pointerEvent.clientY;
-            const startScale = clampScale(getSettings().widgetScale);
-            let currentScale = startScale;
-
-            handle.setPointerCapture?.(pointerEvent.pointerId);
-
-            const move = (moveEvent) => {
-                moveEvent.preventDefault();
-                const delta = (moveEvent.clientX - startX + moveEvent.clientY - startY) / 260;
-                currentScale = clampScale(startScale + delta);
-                $container.css('transform', `scale(${currentScale})`);
-            };
-
-            const end = () => {
-                window.removeEventListener('pointermove', move);
-                window.removeEventListener('pointerup', end);
-                window.removeEventListener('pointercancel', end);
-                getSettings().widgetScale = currentScale;
-                saveSettingsDebounced();
-            };
-
-            window.addEventListener('pointermove', move, { passive: false });
-            window.addEventListener('pointerup', end, { once: true });
-            window.addEventListener('pointercancel', end, { once: true });
+            window.addEventListener('touchmove', move, { passive: false });
+            window.addEventListener('mousemove', move, { passive: false });
+            window.addEventListener('touchend', end, { once: true });
+            window.addEventListener('touchcancel', end, { once: true });
+            window.addEventListener('mouseup', end, { once: true });
         });
     }
 
