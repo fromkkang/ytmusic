@@ -12,7 +12,7 @@
         ConnectionManagerRequestService,
     } = SillyTavern.getContext();
 
-    const EXTENSION_NAME = 'character-music-player';
+    const EXTENSION_NAME = 'ytmusic';
 
     const DEFAULT_SETTINGS = Object.freeze({
         enabled: true,
