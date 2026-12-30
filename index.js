@@ -1,6 +1,6 @@
 /**
  * Character Music Player (YT Music)
- * v3.7 - Configurable recent message count, strip broken link debris, album cover, multi-key rotation
+ * v3.8 - Wand menu (#extensionsMenu) integration, configurable recent message count, safe YT Music links
  */
 
 (async function () {
@@ -97,36 +97,47 @@
 
         $('body').append($html.filter('#cmp-panel'));
 
-        const attachMenuButton = () => {
-            if ($('#cmp-open-btn').length > 0) return;
-            const $options =$('#options .options-content').length
-                ? $('#options .options-content')
-                : $('#options');
-            if (!$options.length) return;
+        const menuBtnHtml = $html.filter('#cmp-open-btn-wrapper').html();
 
-            const menuBtn = $html.filter('#cmp-open-btn-wrapper').html();
-            $options.append(menuBtn);
+        const attachWandButton = () => {
+            const $menu =$('#extensionsMenu');
+            if (!$menu.length) return false;
+            if ($menu.find('#cmp-open-btn').length > 0) return true;
 
-            $('#cmp-open-btn').on('click', function (e) {
-                e.stopPropagation();
-                const panel = $('#cmp-panel');
-                if (panel.hasClass('cmp-panel-open')) {
-                    panel.removeClass('cmp-panel-open');
-                } else {
-                    panel.addClass('cmp-panel-open');
-                    $('#options').hide();
-                    $('#options_button').removeClass('active');
-                }
-            });
+            $menu.append(menuBtnHtml);$menu.find('#cmp-open-btn').off('click.cmpWand keydown.cmpWand')
+                .on('click.cmpWand', function (e) {
+                    e.stopPropagation();
+                    const panel = $('#cmp-panel');
+                    if (panel.hasClass('cmp-panel-open')) {
+                        panel.removeClass('cmp-panel-open');
+                    } else {
+                        panel.addClass('cmp-panel-open');
+                        $menu.hide();$('#extensionsMenuButton').removeClass('active');
+                    }
+                })
+                .on('keydown.cmpWand', function (e) {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault();
+                        $(this).trigger('click.cmpWand');
+                    }
+                });
+            return true;
         };
 
-        setTimeout(attachMenuButton, 800);
+        attachWandButton();
+        setTimeout(attachWandButton, 500);
+        setTimeout(attachWandButton, 1500);
+
+        const wandObserver = new MutationObserver(() => {
+            attachWandButton();
+        });
+        wandObserver.observe(document.body, { childList: true, subtree: true });
 
         $('#cmp-panel-close').on('click', () => $('#cmp-panel').removeClass('cmp-panel-open'));
 
         $(document).on('click', function (e) {
             if ($('#cmp-panel').hasClass('cmp-panel-open')) {
-                if (!$(e.target).closest('#cmp-panel').length && !$(e.target).closest('#cmp-open-btn').length) {
+                if (!$(e.target).closest('#cmp-panel').length && !$(e.target).closest('#cmp-open-btn, #extensionsMenuButton').length) {
                     $('#cmp-panel').removeClass('cmp-panel-open');
                 }
             }
@@ -260,7 +271,7 @@
 
         bindCardEvents();
         eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-        console.log('[' + EXTENSION_NAME + '] Loaded v3.7');
+        console.log('[' + EXTENSION_NAME + '] Loaded v3.8');
     }
 
     function getConnectionProfiles() {
