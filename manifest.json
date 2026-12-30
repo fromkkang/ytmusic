@@ -1,11 +1,11 @@
 {
-    "name": "enhanced-gallery",
-    "display_name": "Enhanced Gallery",
-    "description": "기본 갤러리 확장 개선.",
-    "version": "1.8.0",
-    "author": "YourName",
+    "name": "ytmusic",
+    "display_name": "Character Music Player (YT Music)",
+    "description": "대화 분위기에 맞는 곡을 추천해 YouTube Music 검색으로 연결하는 다크모드 뮤직 플레이어 확장.",
+    "version": "2.9.0",
+    "author": "fromkkang",
     "js": "index.js",
     "css": "style.css",
-    "homePage": "https://github.com/fromkkang/enhanced-gallery",
+    "homePage": "https://github.com/fromkkang/ytmusic",
     "auto_update": true
 }
