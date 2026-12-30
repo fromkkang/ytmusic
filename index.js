@@ -1,6 +1,6 @@
 /**
  * Character Music Player (YT Music)
- * v3.6 - Strip broken markdown link debris before YT Music search/play
+ * v3.7 - Configurable recent message count, strip broken link debris, album cover, multi-key rotation
  */
 
 (async function () {
@@ -19,6 +19,7 @@
         youtubeApiKey: '',
         youtubeQuotaState: { date: '', exhausted: [] },
         cooldownMinutes: 3,
+        recentMessageCount: 6,
         triggerSensitivity: 'high',
         triggerSensitivityVersion: 2,
         cardStyle: 'chip',
@@ -69,9 +70,14 @@
         return s;
     }
 
+    function clampRecentMessageCount(value) {
+        const parsed = parseInt(value, 10);
+        if (Number.isNaN(parsed)) return 6;
+        return Math.max(1, Math.min(50, parsed));
+    }
+
     function stripBrokenLinkDebris(text) {
         let s = String(text || '');
-        // 예: ](https://music.youtube.com/search?q=)Blinding Lights... 또는 [https://...](https://...)
         s = s.replace(/\]\s*\(\s*https?:\/\/[^)\s]*\)/gi, ' ');
         s = s.replace(/\[[^\]]*\]\s*\(\s*https?:\/\/[^)\s]*\)/gi, ' ');
         s = s.replace(/https?:\/\/music\.youtube\.com\/search\?[^\s)"\]]*/gi, ' ');
@@ -140,6 +146,14 @@
         });
         $('#cmp-cooldown').val(s.cooldownMinutes).on('input', function () {
             getSettings().cooldownMinutes = Math.max(1, parseInt(this.value, 10) || 3);
+            saveSettingsDebounced();
+        });
+        const initialRecentCount = clampRecentMessageCount(s.recentMessageCount);
+        s.recentMessageCount = initialRecentCount;
+        $('#cmp-recent-count').val(initialRecentCount).on('input change', function () {
+            const clamped = clampRecentMessageCount(this.value);
+            getSettings().recentMessageCount = clamped;
+            if (document.activeElement !== this) this.value = clamped;
             saveSettingsDebounced();
         });
         $('#cmp-sensitivity').val(s.triggerSensitivity).on('change', function () {
@@ -246,7 +260,7 @@
 
         bindCardEvents();
         eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-        console.log('[' + EXTENSION_NAME + '] Loaded v3.6');
+        console.log('[' + EXTENSION_NAME + '] Loaded v3.7');
     }
 
     function getConnectionProfiles() {
@@ -527,12 +541,13 @@
     async function requestMusic(text, context) {
         const charName = context.name2 || 'Character';
         const userName = context.name1 || 'User';
+        const s = getSettings();
+        const recentCount = clampRecentMessageCount(s.recentMessageCount);
         const recentChat = (context.chat || [])
-            .slice(-6)
+            .slice(-recentCount)
             .map(m => (m.is_user ? userName : charName) + ': ' + m.mes)
             .join('\n');
 
-        const s = getSettings();
         const preferences = [
             s.preferredMusic ? 'Preferred: ' + s.preferredMusic : '',
             s.avoidMusic ? 'Avoid: ' + s.avoidMusic : '',
