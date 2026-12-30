@@ -1,6 +1,6 @@
 /**
  * Character Music Player (YT Music)
- * v3.2 - Full file, safe URL normalization, album cover preserved, multi-key rotation, silent fallback
+ * v3.3 - Full file, test toast with q & watchUrl, safe URL normalization, album cover, multi-key rotation
  */
 
 (async function () {
@@ -207,6 +207,16 @@
                     return;
                 }
                 const videoInfo = await searchYouTube(parsed, getSettings().youtubeApiKey);
+                const testQuery = [parsed?.title, parsed?.artist]
+                    .map(v => String(v || '').trim())
+                    .filter(Boolean)
+                    .join(' ');
+                const linkMode = videoInfo?.videoId ? 'WATCH' : 'SEARCH';
+                toastr.info(
+                    `q: "${testQuery || '(empty)'}" · ${linkMode}\n${videoInfo?.watchUrl || ''}`,
+                    'Music Player Test',
+                    { timeOut: 7000 }
+                );
                 renderCard(parsed, videoInfo, { name2: 'Tester' }, getSettings().cardStyle || 'chip', false);
                 $('#cmp-panel').removeClass('cmp-panel-open');
             } catch (error) {
@@ -224,7 +234,7 @@
 
         bindCardEvents();
         eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-        console.log(`[${EXTENSION_NAME}] Loaded v3.2 ✅`);
+        console.log(`[${EXTENSION_NAME}] Loaded v3.3 ✅`);
     }
 
     function getConnectionProfiles() {
