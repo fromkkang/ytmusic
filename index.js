@@ -693,7 +693,7 @@
         saveSettingsDebounced();
     }
 
-    async function searchYouTube(musicInfo, rawApiKeys) {
+        async function searchYouTube(musicInfo, rawApiKeys) {
         const queryText = stripBrokenLinkDebris([musicInfo?.title, musicInfo?.artist].filter(Boolean).join(' '));
         const searchFallback = {
             videoId: null,
@@ -703,13 +703,16 @@
         };
 
         const keys = parseApiKeys(rawApiKeys);
-        if (!keys.length) return searchFallback;
+        if (!keys.length) {
+            toastr.warning('YT 키가 비어있음', 'ytmusic', { timeOut: 5000 });
+            return searchFallback;
+        }
 
         const exhausted = getExhaustedKeySet();
-        const candidates = keys.filter(k => !exhausted.has(k));
-        if (!candidates.length) return searchFallback;
+        const candidates = keys; // 임시로 소진 기록 무시하고 전부 시도
 
-        for (const key of candidates) {
+        for (let i = 0; i < candidates.length; i++) {
+            const key = candidates[i];
             try {
                 const params = new URLSearchParams({
                     part: 'snippet',
@@ -718,7 +721,7 @@
                     maxResults: '1',
                     key,
                 });
-                const url = '[https://www.googleapis.com/youtube/v3/search](https://www.googleapis.com/youtube/v3/search)?' + params.toString();
+                const url = 'https://www.googleapis.com/youtube/v3/search?' + params.toString();
                 const res = await fetchWithTimeout(url, {}, 10000);
                 const data = await res.json().catch(() => ({}));
 
@@ -729,26 +732,41 @@
 
                 if (isQuotaError) {
                     markKeyExhausted(key);
+                    toastr.warning('YT #' + (i + 1) + ' 쿼터 초과 (' + res.status + ')', 'ytmusic', { timeOut: 6000 });
                     continue;
                 }
 
-                if (!res.ok || data.error) continue;
+                if (!res.ok || data.error) {
+                    toastr.warning(
+                        'YT #' + (i + 1) + ' ' + res.status + ': ' + (data?.error?.message || reason || 'error'),
+                        'ytmusic',
+                        { timeOut: 6000 }
+                    );
+                    continue;
+                }
 
                 const item = data.items?.[0];
                 const videoId = item?.id?.videoId;
-                if (!videoId) return searchFallback;
+                if (!videoId) {
+                    toastr.warning('YT #' + (i + 1) + ' videoId 없음', 'ytmusic', { timeOut: 5000 });
+                    return searchFallback;
+                }
 
                 const thumbs = item?.snippet?.thumbnails || {};
                 const thumbnail = thumbs.high?.url || thumbs.medium?.url || thumbs.default?.url || null;
 
                 return {
                     videoId,
-                    watchUrl: '[https://music.youtube.com/watch?v=](https://music.youtube.com/watch?v=)' + encodeURIComponent(videoId),
+                    watchUrl: 'https://music.youtube.com/watch?v=' + encodeURIComponent(videoId),
                     thumbnail,
                     channelTitle: item?.snippet?.channelTitle || '',
                 };
-            } catch {
-                // Silent fallback to next key or search link
+            } catch (err) {
+                toastr.warning(
+                    'YT #' + (i + 1) + ' fetch err: ' + (err?.name || 'Error') + ' ' + (err?.message || ''),
+                    'ytmusic',
+                    { timeOut: 6000 }
+                );
             }
         }
 
@@ -775,7 +793,7 @@
             const allowed =
                 host === 'music.youtube.com' ||
                 host.endsWith('.music.youtube.com') ||
-                host === '[www.youtube.com](https://www.youtube.com)' ||
+                host === 'www.youtube.com' ||
                 host === 'm.youtube.com' ||
                 host === 'youtube.com' ||
                 host === 'youtu.be';
