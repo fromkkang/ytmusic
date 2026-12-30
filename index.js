@@ -1,6 +1,6 @@
 /**
  * Character Music Player (YT Music)
- * v3.3 - Full file, test toast with q & watchUrl, safe URL normalization, album cover, multi-key rotation
+ * v3.4 - Full file, clean search URL builder, safe URL normalization, album cover, multi-key rotation
  */
 
 (async function () {
@@ -234,7 +234,7 @@
 
         bindCardEvents();
         eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-        console.log(`[${EXTENSION_NAME}] Loaded v3.3 ✅`);
+        console.log(`[${EXTENSION_NAME}] Loaded v3.4 ✅`);
     }
 
     function getConnectionProfiles() {
@@ -666,15 +666,20 @@ Reply with JSON only. No markdown or extra text.
         saveSettingsDebounced();
     }
 
+    function buildSearchUrl(queryText) {
+        const cleaned = String(queryText || '').trim() || 'music';
+        const params = new URLSearchParams({ q: cleaned });
+        return `[https://music.youtube.com/search?$](https://music.youtube.com/search?$){params.toString()}`;
+    }
+
     async function searchYouTube(musicInfo, rawApiKeys) {
         const queryText = [musicInfo?.title, musicInfo?.artist]
             .map(v => String(v || '').trim())
             .filter(Boolean)
             .join(' ');
-        const q = encodeURIComponent(queryText || 'music');
         const searchFallback = {
             videoId: null,
-            watchUrl: `[https://music.youtube.com/search?q=$](https://music.youtube.com/search?q=$){q}`,
+            watchUrl: buildSearchUrl(queryText),
             thumbnail: null,
             channelTitle: '',
         };
@@ -688,10 +693,14 @@ Reply with JSON only. No markdown or extra text.
 
         for (const key of candidates) {
             try {
-                const url =
-                    `[https://www.googleapis.com/youtube/v3/search](https://www.googleapis.com/youtube/v3/search)` +
-                    `?part=snippet&q=${encodeURIComponent(queryText || 'music')}` +
-                    `&type=video&maxResults=1&key=${encodeURIComponent(key)}`;
+                const params = new URLSearchParams({
+                    part: 'snippet',
+                    q: queryText || 'music',
+                    type: 'video',
+                    maxResults: '1',
+                    key,
+                });
+                const url = `[https://www.googleapis.com/youtube/v3/search?$](https://www.googleapis.com/youtube/v3/search?$){params.toString()}`;
                 const res = await fetchWithTimeout(url, {}, 10000);
                 const data = await res.json().catch(() => ({}));
 
@@ -716,7 +725,7 @@ Reply with JSON only. No markdown or extra text.
 
                 return {
                     videoId,
-                    watchUrl: `[https://music.youtube.com/watch?v=$](https://music.youtube.com/watch?v=$){videoId}`,
+                    watchUrl: `[https://music.youtube.com/watch?v=$](https://music.youtube.com/watch?v=$){encodeURIComponent(videoId)}`,
                     thumbnail,
                     channelTitle: item?.snippet?.channelTitle || '',
                 };
@@ -732,12 +741,9 @@ Reply with JSON only. No markdown or extra text.
         let cleaned = String(rawUrl || '').trim();
         cleaned = cleaned.replace(/^\[([^\]]+)\]\([^)]+\)$/, '$1').replace(/^\[+|\]+$/g, '').trim();
 
-        const buildSearch = () => {
-            const q = encodeURIComponent(String(fallbackQuery || 'music').trim() || 'music');
-            return `[https://music.youtube.com/search?q=$](https://music.youtube.com/search?q=$){q}`;
-        };
-
-        if (!cleaned || cleaned === '#') return buildSearch();
+        if (!cleaned || cleaned === '#' || cleaned.includes('search?q=$') || cleaned.includes('{q}')) {
+            return buildSearchUrl(fallbackQuery);
+        }
 
         cleaned = cleaned.replace(/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/+/i, '');
         if (cleaned.startsWith('//')) cleaned = `https:${cleaned}`;
@@ -755,11 +761,11 @@ Reply with JSON only. No markdown or extra text.
                 host === 'm.youtube.com' ||
                 host === 'youtube.com' ||
                 host === 'youtu.be';
-            if (!allowed) return buildSearch();
+            if (!allowed) return buildSearchUrl(fallbackQuery);
             parsed.protocol = 'https:';
             return parsed.toString();
         } catch {
-            return buildSearch();
+            return buildSearchUrl(fallbackQuery);
         }
     }
 
