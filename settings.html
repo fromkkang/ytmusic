@@ -2,7 +2,7 @@
 <div id="cmp-open-btn-wrapper" style="display:none;">
     <a id="cmp-open-btn" title="Character Music Player">
         <i class="fa-lg fa-solid fa-music"></i>
-        <span>Music Player</span>
+        <span>🎵Music Player</span>
     </a>
 </div>
 
@@ -51,7 +51,26 @@
                     <div class="cmp-label">듣고 싶은 아티스트 · 장르</div>
                     <textarea id="cmp-preferred-music" class="cmp-input cmp-textarea" rows="2" placeholder="예: 인디 팝, R&B, 로파이"></textarea>
                 </div>
-                <div class="cmp-field-hint">YouTube Music 검색 추천에 반영됩니다.</div>
+                <div class="cmp-field-hint">YouTube Music 추천에 반영됩니다.</div>
+            </div>
+
+            <!-- YouTube Data API 멀티 키 입력란 -->
+            <div class="cmp-section">
+                <div class="cmp-label-wrapper">
+                    <div class="cmp-label">YouTube Data API 키 (멀티 지원)</div>
+                    <button id="cmp-help-toggle" class="cmp-help-btn" type="button">
+                        <i class="fa-solid fa-circle-question"></i> 안내
+                    </button>
+                </div>
+                <div id="cmp-help-box" class="cmp-help-content">
+                    <div style="font-weight:700; margin-bottom:6px; color:#f4f4f7;">앨범커버 & 바로 재생(`watch?v=`)용</div>
+                    <div style="line-height:1.5; color:#b5b5c2;">
+                        • 키를 <b>줄바꿈 또는 쉼표</b>로 여러 개 입력하면 쿼터 초과 시 다음 키로 자동 전환됩니다.<br />
+                        • 같은 프로젝트의 키는 쿼터를 공유하므로, 분산하려면 <b>서로 다른 프로젝트</b>에서 발급하세요.<br />
+                        • 모든 키가 소진되거나 비어 있으면 검색 링크로 자동 폴백됩니다.
+                    </div>
+                </div>
+                <textarea id="cmp-apikey" class="cmp-input cmp-textarea" rows="2" placeholder="AIza... (줄바꿈/쉼표로 예비 키 여러 개 입력 가능)" autocomplete="off"></textarea>
             </div>
 
             <div class="cmp-section">
@@ -107,7 +126,7 @@
 
                     <div id="cmp-custom-fields" style="display:none; flex-direction:column; gap:6px;">
                         <input type="password" id="cmp-api-key" class="cmp-input" placeholder="API Key (또는 토큰)" autocomplete="off" />
-                        <input type="text" id="cmp-api-model" class="cmp-input" placeholder="모델명 (예: gemini-2.5-flash)" autocomplete="off" />
+                        <input type="text" id="cmp-api-model" class="cmp-input" placeholder="모델명 (예: gemini-3.5-flash-lite)" autocomplete="off" />
                         <input type="text" id="cmp-api-endpoint" class="cmp-input" placeholder="커스텀 Endpoint URL" style="display:none;" autocomplete="off" />
                         <div class="cmp-hint">
                             💡 <b>정식 모델명</b>을 입력하세요. (기본 API 사용 시 불필요)
