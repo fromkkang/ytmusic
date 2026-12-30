@@ -1,7 +1,6 @@
 /**
  * Character Music Player (YT Music)
- * v3.0 - Multi YouTube API key rotation, album cover restored, watch?v= direct link,
- *        English prompts/triggers, error toasts, full dark mode
+ * v3.1 - Silent API fallback, multi-key rotation, album cover, watch?v= direct link
  */
 
 (async function () {
@@ -26,7 +25,7 @@
         connectionProfileId: 'current',
         avoidMusic: '',
         preferredMusic: '',
-        customApiProvider: 'main', // main, openrouter, gemini, openai, custom
+        customApiProvider: 'main',
         customApiKey: '',
         customApiModel: '',
         customApiEndpoint: '',
@@ -73,13 +72,13 @@
     async function initExtension() {
         const s = getSettings();
         const htmlText = await $.get(`scripts/extensions/third-party/${EXTENSION_NAME}/settings.html`);
-        const $html = $(htmlText);
+        const $html =$(htmlText);
 
         $('body').append($html.filter('#cmp-panel'));
 
         const attachMenuButton = () => {
             if ($('#cmp-open-btn').length > 0) return;
-            const $options = $('#options .options-content').length
+            const $options =$('#options .options-content').length
                 ? $('#options .options-content')
                 : $('#options');
             if (!$options.length) return;
@@ -111,8 +110,7 @@
                 }
             }
             if ($('.cmp-history-popover').length) {
-                if (!$(e.target).closest('.cmp-history-popover').length && !$(e.target).closest('.music-card-history').length) {
-                    $('.cmp-history-popover').remove();
+                if (!$(e.target).closest('.cmp-history-popover').length && !$(e.target).closest('.music-card-history').length) {$('.cmp-history-popover').remove();
                 }
             }
         });
@@ -209,7 +207,6 @@
                     return;
                 }
                 const videoInfo = await searchYouTube(parsed, getSettings().youtubeApiKey);
-                toastr.success('Connected! Showing card.', 'Music Player');
                 renderCard(parsed, videoInfo, { name2: 'Tester' }, getSettings().cardStyle || 'chip', false);
                 $('#cmp-panel').removeClass('cmp-panel-open');
             } catch (error) {
@@ -226,7 +223,7 @@
         }
 
         eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-        console.log(`[${EXTENSION_NAME}] Loaded v3.0 ✅`);
+        console.log(`[${EXTENSION_NAME}] Loaded v3.1 ✅`);
     }
 
     function getConnectionProfiles() {
@@ -246,7 +243,7 @@
 
     function populateConnectionProfileOptions() {
         const settings = getSettings();
-        const $select = $('#cmp-connection-profile');
+        const $select =$('#cmp-connection-profile');
         const profiles = getConnectionProfiles();
         const selectedExists = settings.connectionProfileId === 'current'
             || profiles.some(profile => profile.id === settings.connectionProfileId);
@@ -298,10 +295,7 @@
                     300,
                     { stream: false, extractData: true, includePreset: true, includeInstruct: true },
                 );
-                if (!response?.content) {
-                    toastr.warning('Selected API profile returned an empty response.', 'Music Player Warning');
-                    return null;
-                }
+                if (!response?.content) return null;
                 return response.content;
             } catch (error) {
                 console.error(`[${EXTENSION_NAME}] Connection profile request failed:`, error);
@@ -323,11 +317,7 @@
 
         const key = s.customApiKey;
         const model = s.customApiModel;
-
-        if (!key || !model) {
-            toastr.warning('Enter both custom API Key and model name in settings.', 'Music Player');
-            return null;
-        }
+        if (!key || !model) return null;
 
         try {
             if (provider === 'gemini') {
@@ -341,12 +331,8 @@
                     })
                 });
                 const data = await res.json().catch(() => ({}));
-                if (!res.ok || data.error) {
-                    throw new Error(data?.error?.message || `HTTP ${res.status}`);
-                }
-                const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-                if (!text) throw new Error('Empty response body.');
-                return text;
+                if (!res.ok || data.error) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+                return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
             }
 
             let endpoint = '';
@@ -363,10 +349,7 @@
                 endpoint = 'https://api.openai.com/v1/chat/completions';
             } else if (provider === 'custom') {
                 endpoint = s.customApiEndpoint;
-                if (!endpoint) {
-                    toastr.warning('Enter a custom endpoint URL.', 'Music Player');
-                    return null;
-                }
+                if (!endpoint) return null;
             }
 
             const res = await fetchWithTimeout(endpoint, {
@@ -379,19 +362,10 @@
                 })
             });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok || data.error) {
-                throw new Error(data?.error?.message || `HTTP ${res.status}`);
-            }
-            const content = data?.choices?.[0]?.message?.content;
-            if (!content) throw new Error('Empty response body.');
-            return content;
-
+            if (!res.ok || data.error) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+            return data?.choices?.[0]?.message?.content || null;
         } catch (error) {
-            const msg = error?.name === 'AbortError'
-                ? 'Request timed out (20s).'
-                : (error?.message || String(error));
             console.error(`[${EXTENSION_NAME}] Custom API Error:`, error);
-            toastr.error(`Connection failed: ${msg}`, 'Music Player API Error');
             return null;
         }
     }
@@ -503,7 +477,6 @@
             lastCardTime = Date.now();
         } catch (err) {
             console.error(`[${EXTENSION_NAME}] Loop error:`, err);
-            toastr.error(`Music recommendation failed: ${err?.message || err}`, 'Music Player Error');
         } finally {
             isProcessing = false;
         }
@@ -545,7 +518,7 @@
 
         const recentSongs = getRecentSongs(50);
         const bannedSongs = recentSongs.length
-            ? `\n[Recently recommended — NEVER repeat]\n${recentSongs.map(song => `- ${song.title} —${song.artist}`).join('\n')}\n`
+            ? `\n[Recently recommended — NEVER repeat]\n${recentSongs.map(song => `- ${song.title} — ${song.artist}`).join('\n')}\n`
             : '';
 
         const prompt = `Recent conversation between ${userName} and "${charName}":
@@ -565,16 +538,9 @@ Reply with JSON only. No markdown or extra text.
 
         try {
             const res = await getAiResponse(prompt);
-            if (!res) {
-                toastr.warning('Music recommendation API returned an empty response.', 'Music Player');
-                return null;
-            }
+            if (!res) return null;
             let music = parseJsonSafely(res);
-            if (!music) {
-                console.warn(`[${EXTENSION_NAME}] Failed to parse JSON:`, res);
-                toastr.warning('Could not parse music recommendation response.', 'Music Player');
-                return null;
-            }
+            if (!music) return null;
             music = await completeArtistName(music);
             if (!isDuplicateSong(music)) return music;
 
@@ -585,7 +551,6 @@ Reply with JSON only. No markdown or extra text.
             return !isDuplicateSong(completedAlternate) ? completedAlternate : null;
         } catch (err) {
             console.error(`[${EXTENSION_NAME}] Request failed:`, err);
-            toastr.error(`Recommendation error: ${err?.message || err}`, 'Music Player Error', { timeOut: 10000 });
             return null;
         }
     }
@@ -656,7 +621,6 @@ Reply with JSON only. No markdown or extra text.
         saveSettingsDebounced();
     }
 
-    // ── YouTube Data API v3 멀티 키 자동 전환 + 앨범커버 + watch?v= 직접 재생 ──
     function parseApiKeys(raw) {
         return String(raw || '')
             .split(/[\n,]+/)
@@ -709,20 +673,14 @@ Reply with JSON only. No markdown or extra text.
 
         const exhausted = getExhaustedKeySet();
         const candidates = keys.filter(k => !exhausted.has(k));
+        if (!candidates.length) return searchFallback;
 
-        if (!candidates.length) {
-            toastr.warning('All YouTube API keys are exhausted for today. Falling back to search link.', 'Music Player');
-            return searchFallback;
-        }
-
-        for (let i = 0; i < candidates.length; i++) {
-            const key = candidates[i];
-            const keyIndex = keys.indexOf(key) + 1;
+        for (const key of candidates) {
             try {
                 const url =
                     `[https://www.googleapis.com/youtube/v3/search](https://www.googleapis.com/youtube/v3/search)` +
-                    `?part=snippet&q=${encodeURIComponent(`${queryText} topic audio`)}` +
-                    `&type=video&videoCategoryId=10&maxResults=1&key=${encodeURIComponent(key)}`;
+                    `?part=snippet&q=${encodeURIComponent(queryText || 'music')}` +
+                    `&type=video&maxResults=1&key=${encodeURIComponent(key)}`;
                 const res = await fetchWithTimeout(url, {}, 10000);
                 const data = await res.json().catch(() => ({}));
 
@@ -733,20 +691,10 @@ Reply with JSON only. No markdown or extra text.
 
                 if (isQuotaError) {
                     markKeyExhausted(key);
-                    const hasNext = i < candidates.length - 1;
-                    toastr.info(
-                        hasNext
-                            ? `YouTube API key #${keyIndex} quota exceeded. Switching to next key.`
-                            : `YouTube API key #${keyIndex} quota exceeded. No keys left.`,
-                        'Music Player'
-                    );
                     continue;
                 }
 
-                if (!res.ok || data.error) {
-                    console.warn(`[${EXTENSION_NAME}] YouTube API error (key #${keyIndex}):`, data?.error || res.status);
-                    continue;
-                }
+                if (!res.ok || data.error) continue;
 
                 const item = data.items?.[0];
                 const videoId = item?.id?.videoId;
@@ -761,12 +709,11 @@ Reply with JSON only. No markdown or extra text.
                     thumbnail,
                     channelTitle: item?.snippet?.channelTitle || '',
                 };
-            } catch (err) {
-                console.warn(`[${EXTENSION_NAME}] YouTube search failed (key #${keyIndex}):`, err);
+            } catch {
+                // Silent fallback to next key or search link
             }
         }
 
-        toastr.warning('YouTube API lookup failed. Falling back to search link.', 'Music Player');
         return searchFallback;
     }
 
@@ -848,9 +795,11 @@ Reply with JSON only. No markdown or extra text.
         const list = songs.length
             ? songs.map((song, idx) => `<a class="cmp-history-item" href="${escapeHtml(song.watchUrl || '#')}" target="_blank" rel="noopener noreferrer"><span class="cmp-history-num">${idx + 1}</span><span><b>${escapeHtml(song.title)}</b><small>${escapeHtml(song.artist)}</small></span></a>`).join('')
             : '<div class="cmp-history-empty">No tracks recommended yet.</div>';
-        $('.cmp-history-popover').remove();$('#cmp-floating-container').append(`<div class="cmp-history-popover"><div class="cmp-history-heading">Recent Tracks <span>Last 10</span></div>${list}</div>`);
-        const $popover =$('.cmp-history-popover');
-        if ($popover[0].getBoundingClientRect().bottom > window.innerHeight - 8) {$popover.addClass('cmp-history-popover-up');
+        $('.cmp-history-popover').remove();
+        $('#cmp-floating-container').append(`<div class="cmp-history-popover"><div class="cmp-history-heading">Recent Tracks <span>Last 10</span></div>${list}</div>`);
+        const $popover = $('.cmp-history-popover');
+        if ($popover[0].getBoundingClientRect().bottom > window.innerHeight - 8) {
+            $popover.addClass('cmp-history-popover-up');
         }
     }
 
@@ -861,12 +810,15 @@ Reply with JSON only. No markdown or extra text.
 
     $(document).on('click', '.music-card-close', function () {
         const cardId = $(this).attr('data-id');
-        $('.cmp-history-popover').remove();$(`#${cardId}`).fadeOut(180, function () { $(this).remove(); });$('#cmp-minimized-btn').hide();
+        $('.cmp-history-popover').remove();
+        $(`#${cardId}`).fadeOut(180, function () { $(this).remove(); });
+        $('#cmp-minimized-btn').hide();
         $('#cmp-floating-container').hide();
     });
 
     $(document).on('click', '.music-card-minimize', function () {
-        $('.cmp-history-popover').remove();$('#cmp-floating-container').fadeOut(180, function () {
+        $('.cmp-history-popover').remove();
+        $('#cmp-floating-container').fadeOut(180, function () {
             $('#cmp-minimized-btn').fadeIn(180);
         });
     });
@@ -904,7 +856,8 @@ Reply with JSON only. No markdown or extra text.
     });
 
     $(document).on('click', '#cmp-minimized-btn', function () {
-        $(this).fadeOut(180, function () {$('#cmp-floating-container').css('display', 'flex').hide().fadeIn(180);
+        $(this).fadeOut(180, function () {
+            $('#cmp-floating-container').css('display', 'flex').hide().fadeIn(180);
         });
     });
 
