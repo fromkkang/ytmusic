@@ -25,12 +25,13 @@
                 </label>
             </div>
 
-            <div class="cmp-row-toggle">
-                <span class="cmp-row-label">앨범커버(썸네일) 표시</span>
-                <label class="cmp-switch">
-                    <input type="checkbox" id="cmp-show-thumbnail" />
-                    <span class="cmp-switch-track"></span>
-                </label>
+            <div class="cmp-section">
+                <div class="cmp-label">연결 플랫폼 (재생 방식)</div>
+                <select id="cmp-playback-target" class="cmp-select">
+                    <option value="ytmusic">YouTube Music (검색 연결 · API 키 미사용)</option>
+                    <option value="youtube">YouTube (영상 직접 연결 + 썸네일 · API 키 사용)</option>
+                </select>
+                <div class="cmp-field-hint">YouTube Music 선택 시 API 쿼터를 소모하지 않습니다.</div>
             </div>
 
             <div class="cmp-section cmp-profile-section">
@@ -57,13 +58,13 @@
                 </div>
                 <div class="cmp-section">
                     <div class="cmp-label">듣고 싶은 아티스트 · 장르</div>
-                    <textarea id="cmp-preferred-music" class="cmp-input cmp-textarea" rows="2" placeholder="예: 인디 팝, R&B, 로파이"></textarea>
+                    <textarea id="cmp-preferred-music" class="cmp-input cmp-textarea" rows="2" placeholder="예: 인디 팝, R&B, 로파이, 클래식"></textarea>
                 </div>
-                <div class="cmp-field-hint">YouTube Music 추천에 반영됩니다.</div>
+                <div class="cmp-field-hint">선곡 프롬프트에 반영됩니다.</div>
             </div>
 
             <!-- YouTube Data API 멀티 키 입력란 -->
-            <div class="cmp-section">
+            <div class="cmp-section" id="cmp-yt-api-section">
                 <div class="cmp-label-wrapper">
                     <div class="cmp-label">YouTube Data API 키 (멀티 지원)</div>
                     <button id="cmp-help-toggle" class="cmp-help-btn" type="button">
@@ -71,10 +72,10 @@
                     </button>
                 </div>
                 <div id="cmp-help-box" class="cmp-help-content">
-                    <div style="font-weight:700; margin-bottom:6px; color:#f4f4f7;">앨범커버(썸네일) 전용</div>
+                    <div style="font-weight:700; margin-bottom:6px; color:#f4f4f7;">YouTube 직접 연결 전용</div>
                     <div style="line-height:1.5; color:#b5b5c2;">
-                        • <b>앨범커버(썸네일) 표시</b>를 끄면 API를 호출하지 않아 쿼터가 소모되지 않습니다.<br />
-                        • 재생은 YouTube Music 검색 링크(<code>music.youtube.com/search?q=</code>)로 열립니다.<br />
+                        • 연결 플랫폼이 <b>YouTube</b>일 때만 호출됩니다.<br />
+                        • <b>YouTube Music</b> 선택 시 API를 호출하지 않습니다.<br />
                         • 키를 <b>줄바꿈 또는 쉼표</b>로 여러 개 입력하면 쿼터 초과 시 다음 키로 자동 전환됩니다.
                     </div>
                 </div>
