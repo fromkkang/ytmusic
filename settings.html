@@ -1,14 +1,14 @@
-<!-- 1. ST 좌측 메뉴에 삽입될 버튼 -->
+<!-- 1. ST 햄버거 메뉴(#options) 기본 디자인에 맞춘 아이템 -->
 <div id="cmp-open-btn-wrapper" style="display:none;">
-    <div id="cmp-open-btn" class="menu_button" title="Character Music Player">
-        <i class="fa-solid fa-music"></i> Music Player 설정
-    </div>
+    <a id="cmp-open-btn" title="Character Music Player">
+        <i class="fa-lg fa-solid fa-music"></i>
+        <span>Music Player</span>
+    </a>
 </div>
 
-<!-- 2. 화면에 떠오르는 모노톤 플로팅 패널 -->
+<!-- 2. 다크모드 플로팅 설정 패널 -->
 <div id="cmp-panel">
     <div id="cmp-panel-inner">
-        <!-- 헤더 -->
         <div id="cmp-panel-header">
             <div id="cmp-panel-title">
                 <i class="fa-solid fa-headphones"></i> Music Settings
@@ -16,10 +16,7 @@
             <button id="cmp-panel-close"><i class="fa-solid fa-xmark"></i></button>
         </div>
 
-        <!-- 본문 -->
         <div id="cmp-panel-body">
-            
-            <!-- 활성화 토글 -->
             <div class="cmp-row-toggle">
                 <span class="cmp-row-label">뮤직 플레이어 켜기</span>
                 <label class="cmp-switch">
@@ -36,7 +33,7 @@
                     </button>
                 </div>
                 <select id="cmp-connection-profile" class="cmp-select">
-                    <option value="current">현재 SillyTavern 연결 (기본)</option>
+                    <option value="current">Current SillyTavern Connection (Default)</option>
                 </select>
                 <div id="cmp-connection-profile-hint" class="cmp-field-hint"></div>
             </div>
@@ -48,38 +45,15 @@
                 </div>
                 <div class="cmp-section">
                     <div class="cmp-label">피하고 싶은 음악</div>
-                    <textarea id="cmp-avoid-music" class="cmp-input cmp-textarea" rows="2" placeholder="예: 트로트, 너무 시끄러운 EDM, 이별 노래는 싫어"></textarea>
+                    <textarea id="cmp-avoid-music" class="cmp-input cmp-textarea" rows="2" placeholder="예: 트로트, 시끄러운 EDM, 이별곡"></textarea>
                 </div>
                 <div class="cmp-section">
                     <div class="cmp-label">듣고 싶은 아티스트 · 장르</div>
-                    <textarea id="cmp-preferred-music" class="cmp-input cmp-textarea" rows="2" placeholder="예: 몽환적인 인디 팝, 잔잔한 R&B, 비 오는 날 듣기 좋은 음악"></textarea>
+                    <textarea id="cmp-preferred-music" class="cmp-input cmp-textarea" rows="2" placeholder="예: 인디 팝, R&B, 로파이"></textarea>
                 </div>
-                <div class="cmp-field-hint">자연스럽게 적어두면 곡 추천에 반영됩니다.</div>
+                <div class="cmp-field-hint">YouTube Music 검색 추천에 반영됩니다.</div>
             </div>
 
-            <!-- YouTube API 키 + 도움말 -->
-            <div class="cmp-section">
-                <div class="cmp-label-wrapper">
-                    <div class="cmp-label">YouTube Data API 키</div>
-                    <button id="cmp-help-toggle" class="cmp-help-btn" title="API 키 발급 방법 확인">
-                        <i class="fa-solid fa-circle-question"></i> 발급 방법
-                    </button>
-                </div>
-                
-                <div id="cmp-help-box" class="cmp-help-content">
-                    <div class="cmp-help-title">앨범아트가 보이게 하려면? 🔑 (무료/선택)</div>
-                    <ol class="cmp-help-list">
-                        <li><a href="https://console.cloud.google.com/" target="_blank">Google Cloud</a> 접속 & 프로젝트 생성</li>
-                        <li><b>API 및 서비스 > 라이브러리</b>에서 <code>YouTube Data API v3</code> 활성화</li>
-                        <li><b>사용자 인증 정보</b>에서 <code>API 키</code> 생성 후 아래에 입력</li>
-                    </ol>
-                    <div class="cmp-help-quote">💡 검색 1회 = 100유닛 &rarr; <b>무료 기준 하루 100회 재생</b></div>
-                </div>
-
-                <input type="text" id="cmp-apikey" class="cmp-input" placeholder="AIza... (입력하지 않아도 동작)" autocomplete="off" />
-            </div>
-
-            <!-- 쿨다운 -->
             <div class="cmp-section">
                 <div class="cmp-label">카드 팝업 최소 간격</div>
                 <div class="cmp-inline">
@@ -88,65 +62,61 @@
                 </div>
             </div>
 
-            <!-- 트리거 민감도 -->
             <div class="cmp-section">
                 <div class="cmp-label">음악 재생 민감도</div>
                 <select id="cmp-sensitivity" class="cmp-select">
                     <option value="very-low">매우 낮음</option>
                     <option value="low">낮음</option>
-                    <option value="medium">보통 (추천)</option>
-                    <option value="high">높음</option>
+                    <option value="high">높음 (추천)</option>
                     <option value="very-high">매우 높음</option>
                 </select>
             </div>
 
-            <!-- 카드 디자인 -->
             <div class="cmp-section">
-                <div class="cmp-label">플레이어 디자인</div>
+                <div class="cmp-label">플레이어 디자인 (다크모드)</div>
                 <select id="cmp-cardstyle" class="cmp-select">
-                    <option value="full">1. 풀카드 (앨범아트 보임)</option>
-                    <option value="mini">2. LP판 (앨범아트 보임)</option>
-                    <option value="text">3. 에어팟 (앨범아트 안 보임)</option>
-                    <option value="retro">4. 레트로 (앨범아트 안 보임)</option>
-                    <option value="cassette">5. 카세트 (앨범아트 안 보임)</option>
-                    <option value="minimal">6. 미니멀 바 (앨범아트 보임)</option>
-                    <option value="neon">7. 오로라 글래스 (앨범아트 보임)</option>
-                    <option value="deck">8. 스튜디오 카드 (앨범아트 보임)</option>
+                    <option value="chip">1. 다크 칩 (초컴팩트·추천)</option>
+                    <option value="strip">2. 글래스 스트립 (슬림 바)</option>
+                    <option value="minimal">3. 미니멀 바</option>
+                    <option value="full">4. 풀카드</option>
+                    <option value="mini">5. LP판</option>
+                    <option value="text">6. 이어폰 바</option>
+                    <option value="retro">7. 레트로</option>
+                    <option value="cassette">8. 카세트</option>
+                    <option value="neon">9. 오로라 글래스</option>
+                    <option value="deck">10. 스튜디오 카드</option>
                 </select>
             </div>
 
-            <!-- 🟢 확장 전용 커스텀 API 설정 영역 -->
-            <div class="cmp-section" style="margin-top: 4px; padding-top: 12px; border-top: 1px dashed #eaeaea;">
+            <div class="cmp-section" style="margin-top: 4px; padding-top: 12px; border-top: 1px dashed rgba(255,255,255,0.12);">
                 <div class="cmp-label-wrapper">
-                    <div class="cmp-label" style="color:#0066cc;">🤖 연결 모델 설정</div>
-                    <button id="cmp-ai-help-toggle" class="cmp-help-btn" style="color:#0066cc; background:#eef5fc;">
+                    <div class="cmp-label" style="color:#6ea8fe;">🤖 연결 모델 설정</div>
+                    <button id="cmp-ai-help-toggle" class="cmp-help-btn" style="color:#6ea8fe; background:rgba(110,168,254,0.14);">
                         <i class="fa-solid fa-gear"></i> 설정
                     </button>
                 </div>
-                
-                <div id="cmp-ai-box" class="cmp-help-content" style="background:#fff; border:1px solid #cce0f5; display:none;">
-                    <select id="cmp-api-provider" class="cmp-select" style="margin-bottom:8px; border-color:#cce0f5; font-weight:600;">
-                        <option value="main">실리태번 메인 API (기본 연동)</option>
+
+                <div id="cmp-ai-box" class="cmp-help-content" style="display:none;">
+                    <select id="cmp-api-provider" class="cmp-select" style="margin-bottom:8px; font-weight:600;">
+                        <option value="main">SillyTavern 메인 API (기본)</option>
                         <option value="openrouter">OpenRouter</option>
                         <option value="gemini">Google Gemini</option>
                         <option value="openai">OpenAI (GPT)</option>
                         <option value="custom">기타 커스텀 (OpenAI 호환)</option>
                     </select>
-                    
+
                     <div id="cmp-custom-fields" style="display:none; flex-direction:column; gap:6px;">
                         <input type="password" id="cmp-api-key" class="cmp-input" placeholder="API Key (또는 토큰)" autocomplete="off" />
-                        <input type="text" id="cmp-api-model" class="cmp-input" placeholder="정확한 모델명 입력 (예: gemini-2.5-flash)" autocomplete="off" />
-                        <input type="text" id="cmp-api-endpoint" class="cmp-input" placeholder="커스텀 Endpoint URL 입력" style="display:none;" autocomplete="off" />
-                        <div class="cmp-hint" style="background:#f4f9ff; border-color:#b3d4f5;">
-                            💡 <b>모델의 정식 명칭</b>을 직접 입력해야 작동합니다. (기본 API 사용 시엔 입력 불필요)
+                        <input type="text" id="cmp-api-model" class="cmp-input" placeholder="모델명 (예: gemini-2.5-flash)" autocomplete="off" />
+                        <input type="text" id="cmp-api-endpoint" class="cmp-input" placeholder="커스텀 Endpoint URL" style="display:none;" autocomplete="off" />
+                        <div class="cmp-hint">
+                            💡 <b>정식 모델명</b>을 입력하세요. (기본 API 사용 시 불필요)
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- 테스트 버튼 -->
             <button id="cmp-test-btn">출력 테스트</button>
-            
         </div>
     </div>
 </div>
