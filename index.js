@@ -1,6 +1,6 @@
 /**
- * Character Music Player (YT Music)
- * v3.8 - Wand menu (#extensionsMenu) integration, configurable recent message count, safe YT Music links
+ * Based on Character Music Player
+github.com/dayeom295-eng/character-music-player
  */
 
 (async function () {
@@ -16,6 +16,7 @@
 
     const DEFAULT_SETTINGS = Object.freeze({
         enabled: true,
+        showThumbnail: true,
         youtubeApiKey: '',
         youtubeQuotaState: { date: '', exhausted: [] },
         cooldownMinutes: 3,
@@ -151,6 +152,10 @@
             getSettings().enabled = this.checked;
             saveSettingsDebounced();
         });
+        $('#cmp-show-thumbnail').prop('checked', s.showThumbnail !== false).on('change', function () {
+            getSettings().showThumbnail = this.checked;
+            saveSettingsDebounced();
+        });
         $('#cmp-apikey').val(s.youtubeApiKey || '').on('input', function () {
             getSettings().youtubeApiKey = this.value.trim();
             saveSettingsDebounced();
@@ -246,15 +251,18 @@
                     toastr.warning('Model did not return valid JSON.', 'Music Player Warning');
                     return;
                 }
-                const videoInfo = await searchYouTube(parsed, getSettings().youtubeApiKey);
+                const currentSettings = getSettings();
+                const videoInfo = await searchYouTube(parsed, currentSettings.youtubeApiKey);
                 const testQuery = stripBrokenLinkDebris([parsed?.title, parsed?.artist].filter(Boolean).join(' '));
-                const linkMode = videoInfo?.videoId ? 'WATCH' : 'SEARCH';
+                const thumbStatus = currentSettings.showThumbnail === false
+                    ? 'THUMB OFF (API SKIP)'
+                    : (videoInfo?.thumbnail ? 'THUMB ON' : 'THUMB FALLBACK');
                 toastr.info(
-                    'q: "' + (testQuery || '(empty)') + '" · ' + linkMode + '\n' + (videoInfo?.watchUrl || ''),
+                    'q: "' + (testQuery || '(empty)') + '" · SEARCH · ' + thumbStatus + '\n' + (videoInfo?.watchUrl || ''),
                     'Music Player Test',
                     { timeOut: 7000 }
                 );
-                renderCard(parsed, videoInfo, { name2: 'Tester' }, getSettings().cardStyle || 'chip', false);
+                renderCard(parsed, videoInfo, { name2: 'Tester' }, currentSettings.cardStyle || 'chip', false);
                 $('#cmp-panel').removeClass('cmp-panel-open');
             } catch (error) {
                 console.error('[' + EXTENSION_NAME + '] Test error:', error);
@@ -271,7 +279,7 @@
 
         bindCardEvents();
         eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-        console.log('[' + EXTENSION_NAME + '] Loaded v3.8');
+        console.log('[' + EXTENSION_NAME + '] Loaded v3.9');
     }
 
     function getConnectionProfiles() {
@@ -693,7 +701,8 @@
         saveSettingsDebounced();
     }
 
-        async function searchYouTube(musicInfo, rawApiKeys) {
+    async function searchYouTube(musicInfo, rawApiKeys) {
+        const settings = getSettings();
         const queryText = stripBrokenLinkDebris([musicInfo?.title, musicInfo?.artist].filter(Boolean).join(' '));
         const searchFallback = {
             videoId: null,
@@ -702,17 +711,19 @@
             channelTitle: '',
         };
 
-        const keys = parseApiKeys(rawApiKeys);
-        if (!keys.length) {
-            toastr.warning('YT 키가 비어있음', 'ytmusic', { timeOut: 5000 });
+        // 썸네일 OFF면 YouTube Data API를 호출하지 않아 쿼터를 아낌
+        if (settings.showThumbnail === false) {
             return searchFallback;
         }
 
-        const exhausted = getExhaustedKeySet();
-        const candidates = keys; // 임시로 소진 기록 무시하고 전부 시도
+        const keys = parseApiKeys(rawApiKeys);
+        if (!keys.length) return searchFallback;
 
-        for (let i = 0; i < candidates.length; i++) {
-            const key = candidates[i];
+        const exhausted = getExhaustedKeySet();
+        const candidates = keys.filter(k => !exhausted.has(k));
+        if (!candidates.length) return searchFallback;
+
+        for (const key of candidates) {
             try {
                 const params = new URLSearchParams({
                     part: 'snippet',
@@ -721,7 +732,7 @@
                     maxResults: '1',
                     key,
                 });
-                const url = 'https://www.googleapis.com/youtube/v3/search?' + params.toString();
+                const url = '[https://www.googleapis.com/youtube/v3/search](https://www.googleapis.com/youtube/v3/search)?' + params.toString();
                 const res = await fetchWithTimeout(url, {}, 10000);
                 const data = await res.json().catch(() => ({}));
 
@@ -732,41 +743,27 @@
 
                 if (isQuotaError) {
                     markKeyExhausted(key);
-                    toastr.warning('YT #' + (i + 1) + ' 쿼터 초과 (' + res.status + ')', 'ytmusic', { timeOut: 6000 });
                     continue;
                 }
 
-                if (!res.ok || data.error) {
-                    toastr.warning(
-                        'YT #' + (i + 1) + ' ' + res.status + ': ' + (data?.error?.message || reason || 'error'),
-                        'ytmusic',
-                        { timeOut: 6000 }
-                    );
-                    continue;
-                }
+                if (!res.ok || data.error) continue;
 
                 const item = data.items?.[0];
                 const videoId = item?.id?.videoId;
-                if (!videoId) {
-                    toastr.warning('YT #' + (i + 1) + ' videoId 없음', 'ytmusic', { timeOut: 5000 });
-                    return searchFallback;
-                }
+                if (!videoId) return searchFallback;
 
                 const thumbs = item?.snippet?.thumbnails || {};
                 const thumbnail = thumbs.high?.url || thumbs.medium?.url || thumbs.default?.url || null;
 
+                // 재생은 YouTube Music 검색 링크로 통일하고 썸네일만 활용
                 return {
-                    videoId,
-                    watchUrl: 'https://music.youtube.com/watch?v=' + encodeURIComponent(videoId),
+                    videoId: null,
+                    watchUrl: searchFallback.watchUrl,
                     thumbnail,
                     channelTitle: item?.snippet?.channelTitle || '',
                 };
-            } catch (err) {
-                toastr.warning(
-                    'YT #' + (i + 1) + ' fetch err: ' + (err?.name || 'Error') + ' ' + (err?.message || ''),
-                    'ytmusic',
-                    { timeOut: 6000 }
-                );
+            } catch {
+                // Silent fallback to next key or search link
             }
         }
 
@@ -793,7 +790,7 @@
             const allowed =
                 host === 'music.youtube.com' ||
                 host.endsWith('.music.youtube.com') ||
-                host === 'www.youtube.com' ||
+                host === '[www.youtube.com](https://www.youtube.com)' ||
                 host === 'm.youtube.com' ||
                 host === 'youtube.com' ||
                 host === 'youtu.be';
@@ -806,11 +803,12 @@
     }
 
     function renderCard(musicInfo, videoInfo, context, style, recordHistory = true) {
+        const settings = getSettings();
         const charName = context?.name2 || 'Character';
         const cardId = 'cmp-card-' + Date.now();
         const fallbackQuery = stripBrokenLinkDebris([musicInfo?.title, musicInfo?.artist].filter(Boolean).join(' '));
-        const watchUrl = normalizeMusicUrl(videoInfo?.watchUrl, fallbackQuery);
-        const thumb = videoInfo?.thumbnail || null;
+        const watchUrl = buildSearchUrl(fallbackQuery);
+        const thumb = settings.showThumbnail === false ? null : (videoInfo?.thumbnail || null);
 
         const historyBtn = '<button class="music-card-history" title="Recent tracks" aria-label="Recent tracks"><i class="fa-solid fa-clock-rotate-left"></i></button>';
         const minBtn = '<button class="music-card-minimize" title="Minimize">−</button>';
@@ -884,7 +882,7 @@
         const list = songs.length
             ? songs.map((song, idx) => {
                 const query = stripBrokenLinkDebris([song?.title, song?.artist].filter(Boolean).join(' '));
-                const safeUrl = normalizeMusicUrl(song?.watchUrl, query);
+                const safeUrl = buildSearchUrl(query);
                 return '<a class="cmp-history-item" href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer"><span class="cmp-history-num">' + (idx + 1) + '</span><span><b>' + escapeHtml(stripBrokenLinkDebris(song?.title || '')) + '</b><small>' + escapeHtml(stripBrokenLinkDebris(song?.artist || '')) + '</small></span></a>';
             }).join('')
             : '<div class="cmp-history-empty">No tracks recommended yet.</div>';
