@@ -1,4 +1,4 @@
-/* ===== Character Music Player Extension v2.9 (Full Dark Mode) ===== */
+/* ===== Character Music Player Extension v3.0 (Full Dark Mode + Album Covers) ===== */
 
 #cmp-open-btn {
   display: flex;
@@ -231,11 +231,12 @@
 /* 신규 컴팩트 다크모드 2종 */
 .music-card-chip {
   display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box;
-  padding: 5px 7px 5px 12px; border-radius: 999px;
+  padding: 5px 7px 5px 8px; border-radius: 999px;
   background: rgba(13, 13, 17, 0.95); border: 1px solid rgba(255, 255, 255, 0.12);
   backdrop-filter: blur(10px); animation: musicCardSlideIn 0.28s ease;
 }
-.chip-dot { width: 6px; height: 6px; flex: 0 0 6px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 8px rgba(255, 69, 58, 0.8); }
+.chip-cover { width: 24px; height: 24px; flex: 0 0 24px; border-radius: 50%; object-fit: cover; }
+.chip-dot { width: 6px; height: 6px; flex: 0 0 6px; margin-left: 4px; border-radius: 50%; background: #ff453a; box-shadow: 0 0 8px rgba(255, 69, 58, 0.8); }
 .chip-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 5px; overflow: hidden; white-space: nowrap; font-size: 11.5px; }
 .chip-title { color: #f5f5f7; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
 .chip-sep { color: rgba(255, 255, 255, 0.35); flex: 0 0 auto; }
@@ -243,17 +244,19 @@
 
 .music-card-strip {
   display: flex; align-items: center; gap: 9px; width: 100%; box-sizing: border-box;
-  padding: 6px 8px 6px 10px; border-radius: 10px;
+  padding: 6px 8px 6px 8px; border-radius: 10px;
   background: rgba(15, 15, 19, 0.92); border: 1px solid rgba(255, 255, 255, 0.1);
   backdrop-filter: blur(12px); animation: musicCardSlideIn 0.28s ease;
 }
-.strip-bar { width: 3px; align-self: stretch; min-height: 24px; border-radius: 3px; background: linear-gradient(180deg, #ff453a, #ff9f0a); flex: 0 0 3px; }
+.strip-cover { width: 28px; height: 28px; flex: 0 0 28px; border-radius: 6px; object-fit: cover; }
+.strip-bar { width: 3px; align-self: stretch; min-height: 24px; margin-left: 2px; border-radius: 3px; background: linear-gradient(180deg, #ff453a, #ff9f0a); flex: 0 0 3px; }
 .strip-info { flex: 1; min-width: 0; }
 .strip-title { color: #f2f2f7; font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .strip-artist { color: rgba(255, 255, 255, 0.56); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
 
-/* 기존 카드 8종 (다크모드 통일) */
+/* 기존 카드 8종 (다크모드 통일 + 앨범커버) */
 .music-card { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 14px; background: rgba(16, 16, 20, 0.96); border: 1px solid rgba(255, 255, 255, 0.1); animation: musicCardSlideIn 0.3s ease; }
+.music-card-thumbnail { width: 38px; height: 38px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
 .music-card-thumbnail-placeholder { width: 38px; height: 38px; border-radius: 8px; flex-shrink: 0; background: linear-gradient(135deg, #25252e, #141419); color: #d8d8e2; display: flex; align-items: center; justify-content: center; font-size: 15px; }
 .music-card-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .music-card-label { font-size: 9px; font-weight: 700; letter-spacing: 0.8px; color: rgba(255, 255, 255, 0.45); display: flex; align-items: center; gap: 5px; }
@@ -264,7 +267,8 @@
 @keyframes spinLP { 100% { transform: rotate(360deg); } }
 .music-card-lp { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 7px 10px; border-radius: 12px; background: rgba(15, 15, 19, 0.96); border: 1px solid rgba(255, 255, 255, 0.1); animation: musicCardSlideIn 0.3s ease; }
 .lp-container { position: relative; width: 38px; height: 38px; flex-shrink: 0; }
-.lp-cover.placeholder { width: 100%; height: 100%; border-radius: 50%; background: repeating-radial-gradient(#242429, #242429 2px, #121215 3px, #121215 4px); border: 2px solid #0b0b0d; color: #ddd; font-size: 12px; display: flex; align-items: center; justify-content: center; animation: spinLP 5s linear infinite; }
+.lp-cover { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: 2px solid #0b0b0d; animation: spinLP 5s linear infinite; }
+.lp-cover.placeholder { background: repeating-radial-gradient(#242429, #242429 2px, #121215 3px, #121215 4px); color: #ddd; font-size: 12px; display: flex; align-items: center; justify-content: center; }
 .lp-hole { position: absolute; top: 50%; left: 50%; width: 7px; height: 7px; background: #16161a; border: 1px solid #000; border-radius: 50%; transform: translate(-50%, -50%); }
 .lp-info { flex: 1; min-width: 0; }
 .lp-title { font-size: 12px; font-weight: 700; color: #f5f5f7; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -278,14 +282,16 @@
 .cassette-artist { font-size: 9.5px; color: #9a9fab; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .music-card-minimal { display: flex; align-items: center; gap: 8px; width: 100%; box-sizing: border-box; padding: 6px 9px; border-radius: 9px; background: #141418; border: 1px solid rgba(255, 255, 255, 0.1); animation: musicCardSlideIn 0.28s ease; }
-.minimal-cover-placeholder { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center; background: #23232a; color: #cfd0da; font-size: 12px; }
+.minimal-cover { width: 30px; height: 30px; flex: 0 0 30px; border-radius: 6px; object-fit: cover; }
+.minimal-cover-placeholder { display: flex; align-items: center; justify-content: center; background: #23232a; color: #cfd0da; font-size: 12px; }
 .minimal-info { flex: 1; min-width: 0; }
 .minimal-title { color: #f2f2f7; font-size: 11.5px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .minimal-artist { color: #8e8e9c; font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .music-card-aurora { display: flex; align-items: center; gap: 9px; width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 14px; background: linear-gradient(125deg, rgba(24, 34, 48, 0.96), rgba(38, 28, 52, 0.96)); border: 1px solid rgba(255, 255, 255, 0.16); color: #fff; animation: musicCardSlideIn 0.3s ease; }
 .aurora-art { width: 34px; height: 34px; flex: 0 0 34px; border-radius: 9px; overflow: hidden; }
-.aurora-cover-placeholder { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #2d445c, #44315e); color: #d6e9ff; font-size: 13px; }
+.aurora-cover { width: 100%; height: 100%; display: block; object-fit: cover; }
+.aurora-cover-placeholder { display: flex; align-items: center; justify-content: center; background: linear-gradient(135deg, #2d445c, #44315e); color: #d6e9ff; font-size: 13px; }
 .aurora-info { flex: 1; min-width: 0; }
 .aurora-label { display: flex; align-items: center; gap: 4px; color: rgba(255,255,255,0.6); font-size: 7.5px; font-weight: 800; letter-spacing: 0.8px; }
 .aurora-label span { width: 5px; height: 5px; border-radius: 50%; background: #6ee7b7; }
@@ -294,7 +300,8 @@
 
 .music-card-studio { display: flex; align-items: center; gap: 9px; width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 12px; background: #15161a; border: 1px solid rgba(255, 255, 255, 0.1); color: #f0f0f5; animation: musicCardSlideIn 0.3s ease; }
 .studio-art { position: relative; width: 34px; height: 34px; flex: 0 0 34px; }
-.studio-cover-placeholder { width: 100%; height: 100%; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: #22242b; color: #e2c275; font-size: 14px; }
+.studio-cover { width: 100%; height: 100%; display: block; border-radius: 50%; object-fit: cover; }
+.studio-cover-placeholder { display: flex; align-items: center; justify-content: center; background: #22242b; color: #e2c275; font-size: 14px; }
 .studio-vinyl { position: absolute; top: 50%; left: 50%; width: 6px; height: 6px; border: 1.5px solid #15161a; border-radius: 50%; background: #d8a950; transform: translate(-50%, -50%); }
 .studio-info { flex: 1; min-width: 0; }
 .studio-label { color: #d8a950; font-size: 7.5px; font-weight: 800; letter-spacing: 0.9px; }
