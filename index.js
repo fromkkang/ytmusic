@@ -1,6 +1,6 @@
 /**
  * Character Music Player (YT Music)
- * v3.4 - Full file, clean search URL builder, safe URL normalization, album cover, multi-key rotation
+ * v3.5 - Full file, no backtick URL templates, safe search URL builder
  */
 
 (async function () {
@@ -71,7 +71,7 @@
 
     async function initExtension() {
         const s = getSettings();
-        const htmlText = await $.get(`scripts/extensions/third-party/${EXTENSION_NAME}/settings.html`);
+        const htmlText = await $.get('scripts/extensions/third-party/' + EXTENSION_NAME + '/settings.html');
         const $html =$(htmlText);
 
         $('body').append($html.filter('#cmp-panel'));
@@ -213,15 +213,15 @@
                     .join(' ');
                 const linkMode = videoInfo?.videoId ? 'WATCH' : 'SEARCH';
                 toastr.info(
-                    `q: "${testQuery || '(empty)'}" · ${linkMode}\n${videoInfo?.watchUrl || ''}`,
+                    'q: "' + (testQuery || '(empty)') + '" · ' + linkMode + '\n' + (videoInfo?.watchUrl || ''),
                     'Music Player Test',
                     { timeOut: 7000 }
                 );
                 renderCard(parsed, videoInfo, { name2: 'Tester' }, getSettings().cardStyle || 'chip', false);
                 $('#cmp-panel').removeClass('cmp-panel-open');
             } catch (error) {
-                console.error(`[${EXTENSION_NAME}] Test error:`, error);
-                toastr.error(`Test failed: ${error?.message || error}`, 'Music Player Error');
+                console.error('[' + EXTENSION_NAME + '] Test error:', error);
+                toastr.error('Test failed: ' + (error?.message || error), 'Music Player Error');
             } finally {
                 btn.html(prevHtml);
                 btn.prop('disabled', false);
@@ -234,7 +234,7 @@
 
         bindCardEvents();
         eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-        console.log(`[${EXTENSION_NAME}] Loaded v3.4 ✅`);
+        console.log('[' + EXTENSION_NAME + '] Loaded v3.5');
     }
 
     function getConnectionProfiles() {
@@ -266,8 +266,8 @@
 
         $select.empty().append('<option value="current">Current SillyTavern Connection (Default)</option>');
         profiles.forEach(profile => {
-            const model = profile.model ? ` · ${profile.model}` : '';
-            $select.append($('<option>', { value: profile.id, text: `${profile.name || 'Unnamed Profile'}${model}` }));
+            const model = profile.model ? ' · ' + profile.model : '';
+            $select.append($('<option>', { value: profile.id, text: (profile.name || 'Unnamed Profile') + model }));
         });
         $select.val(settings.connectionProfileId || 'current');
         updateConnectionProfileHint();
@@ -276,7 +276,7 @@
     function updateConnectionProfileHint() {
         const profile = getSelectedConnectionProfile();
         $('#cmp-connection-profile-hint').text(profile
-            ? `Music requests use profile "${profile.name}". Main chat connection is unchanged.`
+            ? 'Music requests use profile "' + profile.name + '". Main chat connection is unchanged.'
             : 'Using the active SillyTavern API connection for recommendations.');
     }
 
@@ -309,8 +309,8 @@
                 if (!response?.content) return null;
                 return response.content;
             } catch (error) {
-                console.error(`[${EXTENSION_NAME}] Connection profile request failed:`, error);
-                toastr.error(`Profile request failed: ${error?.message || error}`, 'Music Player API Error');
+                console.error('[' + EXTENSION_NAME + '] Connection profile request failed:', error);
+                toastr.error('Profile request failed: ' + (error?.message || error), 'Music Player API Error');
                 return null;
             }
         }
@@ -320,8 +320,8 @@
             try {
                 return await generateQuietPrompt(prompt);
             } catch (error) {
-                console.error(`[${EXTENSION_NAME}] Main API error:`, error);
-                toastr.error(`Main API request failed: ${error?.message || error}`, 'Music Player API Error');
+                console.error('[' + EXTENSION_NAME + '] Main API error:', error);
+                toastr.error('Main API request failed: ' + (error?.message || error), 'Music Player API Error');
                 return null;
             }
         }
@@ -332,7 +332,7 @@
 
         try {
             if (provider === 'gemini') {
-                const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`;
+                const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(key);
                 const res = await fetchWithTimeout(url, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -342,14 +342,14 @@
                     })
                 });
                 const data = await res.json().catch(() => ({}));
-                if (!res.ok || data.error) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+                if (!res.ok || data.error) throw new Error(data?.error?.message || ('HTTP ' + res.status));
                 return data?.candidates?.[0]?.content?.parts?.[0]?.text || null;
             }
 
             let endpoint = '';
             const headers = {
                 'Content-Type': 'application/json',
-                'Authorization': `Bearer ${key}`
+                'Authorization': 'Bearer ' + key
             };
 
             if (provider === 'openrouter') {
@@ -373,10 +373,10 @@
                 })
             });
             const data = await res.json().catch(() => ({}));
-            if (!res.ok || data.error) throw new Error(data?.error?.message || `HTTP ${res.status}`);
+            if (!res.ok || data.error) throw new Error(data?.error?.message || ('HTTP ' + res.status));
             return data?.choices?.[0]?.message?.content || null;
         } catch (error) {
-            console.error(`[${EXTENSION_NAME}] Custom API Error:`, error);
+            console.error('[' + EXTENSION_NAME + '] Custom API Error:', error);
             return null;
         }
     }
@@ -467,7 +467,7 @@
         if (!lastMsg || lastMsg.is_user) return;
 
         const text = lastMsg.mes || '';
-        const msgKey = `${targetIndex}:${text.slice(0, 60)}`;
+        const msgKey = targetIndex + ':' + text.slice(0, 60);
         if (msgKey === lastProcessedMsgKey) return;
 
         const triggered = await checkTrigger(text, s.triggerSensitivity, context);
@@ -487,7 +487,7 @@
             renderCard(musicInfo, videoInfo, context, s.cardStyle || 'chip');
             lastCardTime = Date.now();
         } catch (err) {
-            console.error(`[${EXTENSION_NAME}] Loop error:`, err);
+            console.error('[' + EXTENSION_NAME + '] Loop error:', err);
         } finally {
             isProcessing = false;
         }
@@ -501,7 +501,7 @@
             if (count >= 1) return true;
             try {
                 const charName = context.name2 || 'Character';
-                const prompt = `Message from "${charName}":\n"${text}"\nDoes the emotion, mood, setting, action, or shift in relationship fit a music card? Reply strictly with "yes" or "no".`;
+                const prompt = 'Message from "' + charName + '":\n"' + text + '"\nDoes the emotion, mood, setting, action, or shift in relationship fit a music card? Reply strictly with "yes" or "no".';
                 const res = await getAiResponse(prompt);
                 return res?.toLowerCase().includes('yes') ?? false;
             } catch {
@@ -518,34 +518,24 @@
         const userName = context.name1 || 'User';
         const recentChat = (context.chat || [])
             .slice(-6)
-            .map(m => `${m.is_user ? userName : charName}: ${m.mes}`)
+            .map(m => (m.is_user ? userName : charName) + ': ' + m.mes)
             .join('\n');
 
         const s = getSettings();
         const preferences = [
-            s.preferredMusic ? `Preferred: ${s.preferredMusic}` : '',
-            s.avoidMusic ? `Avoid: ${s.avoidMusic}` : '',
+            s.preferredMusic ? 'Preferred: ' + s.preferredMusic : '',
+            s.avoidMusic ? 'Avoid: ' + s.avoidMusic : '',
         ].filter(Boolean).join('\n');
 
         const recentSongs = getRecentSongs(50);
         const bannedSongs = recentSongs.length
-            ? `\n[Recently recommended — NEVER repeat]\n${recentSongs.map(song => `- ${song.title} — ${song.artist}`).join('\n')}\n`
+            ? '\n[Recently recommended — NEVER repeat]\n' + recentSongs.map(song => '- ' + song.title + ' — ' + song.artist).join('\n') + '\n'
             : '';
 
-        const prompt = `Recent conversation between ${userName} and "${charName}":
----
-${recentChat}
----
-${preferences ? `\n[Taste]\n${preferences}\n` : ''}
-${bannedSongs}
-[Rules]
-1. If the chat explicitly names a song or artist to play, pick that exact song.
-2. Otherwise, recommend 1 real, officially released song matching the current mood. Never invent titles or artists.
-3. Prioritize "Preferred" tastes and strictly avoid anything matching "Avoid".
-4. Never repeat any song from [Recently recommended], even with minor spelling differences.
-5. Use official original spelling for YouTube Music search (no translations, romanizations, or extra subtitles).
-Reply with JSON only. No markdown or extra text.
-{"title":"Song Title","artist":"Artist Name","reason":"short reason under 10 words"}`;
+        const prompt = 'Recent conversation between ' + userName + ' and "' + charName + '":\n---\n' + recentChat + '\n---\n'
+            + (preferences ? '\n[Taste]\n' + preferences + '\n' : '')
+            + bannedSongs
+            + '\n[Rules]\n1. If the chat explicitly names a song or artist to play, pick that exact song.\n2. Otherwise, recommend 1 real, officially released song matching the current mood. Never invent titles or artists.\n3. Prioritize "Preferred" tastes and strictly avoid anything matching "Avoid".\n4. Never repeat any song from [Recently recommended], even with minor spelling differences.\n5. Use official original spelling for YouTube Music search (no translations, romanizations, or extra subtitles).\nReply with JSON only. No markdown or extra text.\n{"title":"Song Title","artist":"Artist Name","reason":"short reason under 10 words"}';
 
         try {
             const res = await getAiResponse(prompt);
@@ -555,13 +545,13 @@ Reply with JSON only. No markdown or extra text.
             music = await completeArtistName(music);
             if (!isDuplicateSong(music)) return music;
 
-            const retry = await getAiResponse(`${prompt}\n\n"${music.title} — ${music.artist}" is in the recent list. Pick a different real song and reply with JSON only.`);
+            const retry = await getAiResponse(prompt + '\n\n"' + music.title + ' — ' + music.artist + '" is in the recent list. Pick a different real song and reply with JSON only.');
             const alternate = retry ? parseJsonSafely(retry) : null;
             if (!alternate) return null;
             const completedAlternate = await completeArtistName(alternate);
             return !isDuplicateSong(completedAlternate) ? completedAlternate : null;
         } catch (err) {
-            console.error(`[${EXTENSION_NAME}] Request failed:`, err);
+            console.error('[' + EXTENSION_NAME + '] Request failed:', err);
             return null;
         }
     }
@@ -591,11 +581,11 @@ Reply with JSON only. No markdown or extra text.
     async function completeArtistName(music) {
         if (!music || hasArtistName(music.artist)) return music;
         try {
-            const response = await getAiResponse(`Return only the official original artist name for "${music.title}" as JSON: {"artist":"Artist Name"}`);
+            const response = await getAiResponse('Return only the official original artist name for "' + music.title + '" as JSON: {"artist":"Artist Name"}');
             const artist = extractArtistName(response);
             if (artist) music.artist = artist;
         } catch (error) {
-            console.warn(`[${EXTENSION_NAME}] Artist lookup failed:`, error);
+            console.warn('[' + EXTENSION_NAME + '] Artist lookup failed:', error);
         }
         return music;
     }
@@ -668,8 +658,7 @@ Reply with JSON only. No markdown or extra text.
 
     function buildSearchUrl(queryText) {
         const cleaned = String(queryText || '').trim() || 'music';
-        const params = new URLSearchParams({ q: cleaned });
-        return `[https://music.youtube.com/search?$](https://music.youtube.com/search?$){params.toString()}`;
+        return '[https://music.youtube.com/search?q=](https://music.youtube.com/search?q=)' + encodeURIComponent(cleaned);
     }
 
     async function searchYouTube(musicInfo, rawApiKeys) {
@@ -700,7 +689,7 @@ Reply with JSON only. No markdown or extra text.
                     maxResults: '1',
                     key,
                 });
-                const url = `[https://www.googleapis.com/youtube/v3/search?$](https://www.googleapis.com/youtube/v3/search?$){params.toString()}`;
+                const url = '[https://www.googleapis.com/youtube/v3/search](https://www.googleapis.com/youtube/v3/search)?' + params.toString();
                 const res = await fetchWithTimeout(url, {}, 10000);
                 const data = await res.json().catch(() => ({}));
 
@@ -725,7 +714,7 @@ Reply with JSON only. No markdown or extra text.
 
                 return {
                     videoId,
-                    watchUrl: `[https://music.youtube.com/watch?v=$](https://music.youtube.com/watch?v=$){encodeURIComponent(videoId)}`,
+                    watchUrl: '[https://music.youtube.com/watch?v=](https://music.youtube.com/watch?v=)' + encodeURIComponent(videoId),
                     thumbnail,
                     channelTitle: item?.snippet?.channelTitle || '',
                 };
@@ -741,14 +730,14 @@ Reply with JSON only. No markdown or extra text.
         let cleaned = String(rawUrl || '').trim();
         cleaned = cleaned.replace(/^\[([^\]]+)\]\([^)]+\)$/, '$1').replace(/^\[+|\]+$/g, '').trim();
 
-        if (!cleaned || cleaned === '#' || cleaned.includes('search?q=$') || cleaned.includes('{q}')) {
+        if (!cleaned || cleaned === '#' || cleaned.indexOf('search?q=$') !== -1 || cleaned.indexOf('{q}') !== -1) {
             return buildSearchUrl(fallbackQuery);
         }
 
         cleaned = cleaned.replace(/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/+/i, '');
-        if (cleaned.startsWith('//')) cleaned = `https:${cleaned}`;
+        if (cleaned.startsWith('//')) cleaned = 'https:' + cleaned;
         if (!/^https?:\/\//i.test(cleaned)) {
-            cleaned = `https://${cleaned.replace(/^\/+/, '')}`;
+            cleaned = 'https://' + cleaned.replace(/^\/+/, '');
         }
 
         try {
@@ -771,16 +760,16 @@ Reply with JSON only. No markdown or extra text.
 
     function renderCard(musicInfo, videoInfo, context, style, recordHistory = true) {
         const charName = context?.name2 || 'Character';
-        const cardId = `cmp-card-${Date.now()}`;
+        const cardId = 'cmp-card-' + Date.now();
         const fallbackQuery = [musicInfo?.title, musicInfo?.artist].filter(Boolean).join(' ');
         const watchUrl = normalizeMusicUrl(videoInfo?.watchUrl, fallbackQuery);
         const thumb = videoInfo?.thumbnail || null;
 
-        const historyBtn = `<button class="music-card-history" title="Recent tracks" aria-label="Recent tracks"><i class="fa-solid fa-clock-rotate-left"></i></button>`;
-        const minBtn = `<button class="music-card-minimize" title="Minimize">−</button>`;
-        const closeBtn = `<button class="music-card-close" data-id="${cardId}" title="Close">✕</button>`;
-        const playBtn = `<button class="music-card-play" data-url="${escapeHtml(watchUrl)}" data-query="${escapeHtml(fallbackQuery)}" title="Open in YouTube Music">▶</button>`;
-        const controls = `<div class="music-card-controls">${historyBtn}${playBtn}${minBtn}${closeBtn}</div>`;
+        const historyBtn = '<button class="music-card-history" title="Recent tracks" aria-label="Recent tracks"><i class="fa-solid fa-clock-rotate-left"></i></button>';
+        const minBtn = '<button class="music-card-minimize" title="Minimize">−</button>';
+        const closeBtn = '<button class="music-card-close" data-id="' + cardId + '" title="Close">✕</button>';
+        const playBtn = '<button class="music-card-play" data-url="' + escapeHtml(watchUrl) + '" data-query="' + escapeHtml(fallbackQuery) + '" title="Open in YouTube Music">▶</button>';
+        const controls = '<div class="music-card-controls">' + historyBtn + playBtn + minBtn + closeBtn + '</div>';
 
         const titleEsc = escapeHtml(musicInfo?.title || '');
         const artistEsc = escapeHtml(musicInfo?.artist || '');
@@ -789,45 +778,45 @@ Reply with JSON only. No markdown or extra text.
 
         if (style === 'chip') {
             const artHtml = thumbEsc
-                ? `<img class="chip-cover" src="${thumbEsc}" alt="" />`
-                : `<span class="chip-dot"></span>`;
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-chip">${artHtml}<div class="chip-info"><span class="chip-title">${titleEsc}</span><span class="chip-sep">·</span><span class="chip-artist">${artistEsc}</span></div>${controls}</div></div>`;
+                ? '<img class="chip-cover" src="' + thumbEsc + '" alt="" />'
+                : '<span class="chip-dot"></span>';
+            card = '<div class="music-card-wrapper" id="' + cardId + '"><div class="music-card-chip">' + artHtml + '<div class="chip-info"><span class="chip-title">' + titleEsc + '</span><span class="chip-sep">·</span><span class="chip-artist">' + artistEsc + '</span></div>' + controls + '</div></div>';
         } else if (style === 'strip') {
             const artHtml = thumbEsc
-                ? `<img class="strip-cover" src="${thumbEsc}" alt="" />`
-                : `<div class="strip-bar"></div>`;
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-strip">${artHtml}<div class="strip-info"><div class="strip-title">${titleEsc}</div><div class="strip-artist">${artistEsc}</div></div>${controls}</div></div>`;
+                ? '<img class="strip-cover" src="' + thumbEsc + '" alt="" />'
+                : '<div class="strip-bar"></div>';
+            card = '<div class="music-card-wrapper" id="' + cardId + '"><div class="music-card-strip">' + artHtml + '<div class="strip-info"><div class="strip-title">' + titleEsc + '</div><div class="strip-artist">' + artistEsc + '</div></div>' + controls + '</div></div>';
         } else if (style === 'cassette') {
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-cassette"><div class="cassette-reel cassette-reel-left"></div><div class="cassette-info"><div class="cassette-label">MIXTAPE</div><div class="cassette-title">${titleEsc}</div><div class="cassette-artist">${artistEsc}</div></div><div class="cassette-reel cassette-reel-right"></div>${controls}</div></div>`;
+            card = '<div class="music-card-wrapper" id="' + cardId + '"><div class="music-card-cassette"><div class="cassette-reel cassette-reel-left"></div><div class="cassette-info"><div class="cassette-label">MIXTAPE</div><div class="cassette-title">' + titleEsc + '</div><div class="cassette-artist">' + artistEsc + '</div></div><div class="cassette-reel cassette-reel-right"></div>' + controls + '</div></div>';
         } else if (style === 'minimal') {
             const artHtml = thumbEsc
-                ? `<img class="minimal-cover" src="${thumbEsc}" alt="" />`
-                : `<div class="minimal-cover minimal-cover-placeholder"><i class="fa-solid fa-music"></i></div>`;
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-minimal">${artHtml}<div class="minimal-info"><div class="minimal-title">${titleEsc}</div><div class="minimal-artist">${artistEsc}</div></div>${controls}</div></div>`;
+                ? '<img class="minimal-cover" src="' + thumbEsc + '" alt="" />'
+                : '<div class="minimal-cover minimal-cover-placeholder"><i class="fa-solid fa-music"></i></div>';
+            card = '<div class="music-card-wrapper" id="' + cardId + '"><div class="music-card-minimal">' + artHtml + '<div class="minimal-info"><div class="minimal-title">' + titleEsc + '</div><div class="minimal-artist">' + artistEsc + '</div></div>' + controls + '</div></div>';
         } else if (style === 'neon') {
             const artHtml = thumbEsc
-                ? `<img class="aurora-cover" src="${thumbEsc}" alt="" />`
-                : `<div class="aurora-cover aurora-cover-placeholder"><i class="fa-solid fa-music"></i></div>`;
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-aurora"><div class="aurora-art">${artHtml}</div><div class="aurora-info"><div class="aurora-label"><span></span> NOW PLAYING</div><div class="aurora-title">${titleEsc}</div><div class="aurora-artist">${artistEsc}</div></div>${controls}</div></div>`;
+                ? '<img class="aurora-cover" src="' + thumbEsc + '" alt="" />'
+                : '<div class="aurora-cover aurora-cover-placeholder"><i class="fa-solid fa-music"></i></div>';
+            card = '<div class="music-card-wrapper" id="' + cardId + '"><div class="music-card-aurora"><div class="aurora-art">' + artHtml + '</div><div class="aurora-info"><div class="aurora-label"><span></span> NOW PLAYING</div><div class="aurora-title">' + titleEsc + '</div><div class="aurora-artist">' + artistEsc + '</div></div>' + controls + '</div></div>';
         } else if (style === 'deck') {
             const artHtml = thumbEsc
-                ? `<img class="studio-cover" src="${thumbEsc}" alt="" />`
-                : `<div class="studio-cover studio-cover-placeholder"><i class="fa-solid fa-compact-disc"></i></div>`;
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-studio"><div class="studio-art">${artHtml}<div class="studio-vinyl"></div></div><div class="studio-info"><div class="studio-label">SELECTED TRACK</div><div class="studio-title">${titleEsc}</div><div class="studio-artist">${artistEsc}</div></div>${controls}</div></div>`;
+                ? '<img class="studio-cover" src="' + thumbEsc + '" alt="" />'
+                : '<div class="studio-cover studio-cover-placeholder"><i class="fa-solid fa-compact-disc"></i></div>';
+            card = '<div class="music-card-wrapper" id="' + cardId + '"><div class="music-card-studio"><div class="studio-art">' + artHtml + '<div class="studio-vinyl"></div></div><div class="studio-info"><div class="studio-label">SELECTED TRACK</div><div class="studio-title">' + titleEsc + '</div><div class="studio-artist">' + artistEsc + '</div></div>' + controls + '</div></div>';
         } else if (style === 'retro') {
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-ipod"><div class="ipod-icon">🎵</div><div class="ipod-screen"><div class="ipod-text"><b>${titleEsc}</b> — ${artistEsc}</div></div>${controls}</div></div>`;
+            card = '<div class="music-card-wrapper" id="' + cardId + '"><div class="music-card-ipod"><div class="ipod-icon">🎵</div><div class="ipod-screen"><div class="ipod-text"><b>' + titleEsc + '</b> — ' + artistEsc + '</div></div>' + controls + '</div></div>';
         } else if (style === 'text') {
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-airpods"><div class="airpods-icon"><i class="fa-solid fa-headphones"></i></div><div class="airpods-screen"><div class="airpods-text"><b>${titleEsc}</b> — ${artistEsc}</div></div>${controls}</div></div>`;
+            card = '<div class="music-card-wrapper" id="' + cardId + '"><div class="music-card-airpods"><div class="airpods-icon"><i class="fa-solid fa-headphones"></i></div><div class="airpods-screen"><div class="airpods-text"><b>' + titleEsc + '</b> — ' + artistEsc + '</div></div>' + controls + '</div></div>';
         } else if (style === 'mini') {
             const artHtml = thumbEsc
-                ? `<img class="lp-cover" src="${thumbEsc}" alt="" />`
-                : `<div class="lp-cover placeholder"><i class="fa-solid fa-music"></i></div>`;
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-lp"><div class="lp-container">${artHtml}<div class="lp-hole"></div></div><div class="lp-info"><div class="lp-title">${titleEsc}</div><div class="lp-artist">${artistEsc}</div></div>${controls}</div></div>`;
+                ? '<img class="lp-cover" src="' + thumbEsc + '" alt="" />'
+                : '<div class="lp-cover placeholder"><i class="fa-solid fa-music"></i></div>';
+            card = '<div class="music-card-wrapper" id="' + cardId + '"><div class="music-card-lp"><div class="lp-container">' + artHtml + '<div class="lp-hole"></div></div><div class="lp-info"><div class="lp-title">' + titleEsc + '</div><div class="lp-artist">' + artistEsc + '</div></div>' + controls + '</div></div>';
         } else {
             const artHtml = thumbEsc
-                ? `<img class="music-card-thumbnail" src="${thumbEsc}" alt="" />`
-                : `<div class="music-card-thumbnail-placeholder"><i class="fa-solid fa-music"></i></div>`;
-            card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card">${artHtml}<div class="music-card-info"><div class="music-card-label">${escapeHtml(charName)} · NOW PLAYING</div><div class="music-card-title">${titleEsc}</div><div class="music-card-artist">${artistEsc}</div></div>${controls}</div></div>`;
+                ? '<img class="music-card-thumbnail" src="' + thumbEsc + '" alt="" />'
+                : '<div class="music-card-thumbnail-placeholder"><i class="fa-solid fa-music"></i></div>';
+            card = '<div class="music-card-wrapper" id="' + cardId + '"><div class="music-card">' + artHtml + '<div class="music-card-info"><div class="music-card-label">' + escapeHtml(charName) + ' · NOW PLAYING</div><div class="music-card-title">' + titleEsc + '</div><div class="music-card-artist">' + artistEsc + '</div></div>' + controls + '</div></div>';
         }
 
         if ($('#cmp-floating-container').length === 0) {
@@ -849,11 +838,11 @@ Reply with JSON only. No markdown or extra text.
             ? songs.map((song, idx) => {
                 const query = [song?.title, song?.artist].filter(Boolean).join(' ');
                 const safeUrl = normalizeMusicUrl(song?.watchUrl, query);
-                return `<a class="cmp-history-item" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer"><span class="cmp-history-num">${idx + 1}</span><span><b>${escapeHtml(song?.title || '')}</b><small>${escapeHtml(song?.artist || '')}</small></span></a>`;
+                return '<a class="cmp-history-item" href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer"><span class="cmp-history-num">' + (idx + 1) + '</span><span><b>' + escapeHtml(song?.title || '') + '</b><small>' + escapeHtml(song?.artist || '') + '</small></span></a>';
             }).join('')
             : '<div class="cmp-history-empty">No tracks recommended yet.</div>';
         $('.cmp-history-popover').remove();
-        $('#cmp-floating-container').append(`<div class="cmp-history-popover"><div class="cmp-history-heading">Recent Tracks <span>Last 10</span></div>${list}</div>`);
+        $('#cmp-floating-container').append('<div class="cmp-history-popover"><div class="cmp-history-heading">Recent Tracks <span>Last 10</span></div>' + list + '</div>');
         const $popover = $('.cmp-history-popover');
         if ($popover[0].getBoundingClientRect().bottom > window.innerHeight - 8) {
             $popover.addClass('cmp-history-popover-up');
@@ -869,7 +858,7 @@ Reply with JSON only. No markdown or extra text.
         $(document).off('click.cmpClose').on('click.cmpClose', '.music-card-close', function () {
             const cardId = $(this).attr('data-id');
             $('.cmp-history-popover').remove();
-            $(`#${cardId}`).fadeOut(180, function () { $(this).remove(); });
+            $('#' + cardId).fadeOut(180, function () { $(this).remove(); });
             $('#cmp-minimized-btn').hide();
             $('#cmp-floating-container').hide();
         });
