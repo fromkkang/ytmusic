@@ -1,6 +1,6 @@
 /**
  * Character Music Player (YT Music)
- * v3.5 - Full file, no backtick URL templates, safe search URL builder
+ * v3.6 - Strip broken markdown link debris before YT Music search/play
  */
 
 (async function () {
@@ -67,6 +67,21 @@
             if (!Object.hasOwn(s, k)) s[k] = structuredClone(v);
         }
         return s;
+    }
+
+    function stripBrokenLinkDebris(text) {
+        let s = String(text || '');
+        // 예: ](https://music.youtube.com/search?q=)Blinding Lights... 또는 [https://...](https://...)
+        s = s.replace(/\]\s*\(\s*https?:\/\/[^)\s]*\)/gi, ' ');
+        s = s.replace(/\[[^\]]*\]\s*\(\s*https?:\/\/[^)\s]*\)/gi, ' ');
+        s = s.replace(/https?:\/\/music\.youtube\.com\/search\?[^\s)"\]]*/gi, ' ');
+        s = s.replace(/\[+\vert{}\]+/g, ' ');
+        return s.replace(/\s+/g, ' ').trim();
+    }
+
+    function buildSearchUrl(queryText) {
+        const cleaned = stripBrokenLinkDebris(queryText) || 'music';
+        return 'https://music.youtube.com/search?q=' + encodeURIComponent(cleaned);
     }
 
     async function initExtension() {
@@ -207,10 +222,7 @@
                     return;
                 }
                 const videoInfo = await searchYouTube(parsed, getSettings().youtubeApiKey);
-                const testQuery = [parsed?.title, parsed?.artist]
-                    .map(v => String(v || '').trim())
-                    .filter(Boolean)
-                    .join(' ');
+                const testQuery = stripBrokenLinkDebris([parsed?.title, parsed?.artist].filter(Boolean).join(' '));
                 const linkMode = videoInfo?.videoId ? 'WATCH' : 'SEARCH';
                 toastr.info(
                     'q: "' + (testQuery || '(empty)') + '" · ' + linkMode + '\n' + (videoInfo?.watchUrl || ''),
@@ -234,7 +246,7 @@
 
         bindCardEvents();
         eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-        console.log('[' + EXTENSION_NAME + '] Loaded v3.5');
+        console.log('[' + EXTENSION_NAME + '] Loaded v3.6');
     }
 
     function getConnectionProfiles() {
@@ -393,9 +405,8 @@
             if (value.choices?.[0]?.message?.content) return toText(value.choices[0].message.content);
             return Object.values(value).map(toText).filter(Boolean).join('\n');
         };
-        const cleanField = (value) => String(value || '')
-            .replace(/^[\s"'“”‘’*`]+|[\s"'“”‘’*`]+$/g, '')
-            .trim();
+        const cleanField = (value) => stripBrokenLinkDebris(String(value || '')
+            .replace(/^[\s"'“”‘’*`]+|[\s"'“”‘’*`]+$/g, ''));
         const fromObject = (value, seen = new Set()) => {
             if (!value || typeof value !== 'object' || seen.has(value)) return null;
             seen.add(value);
@@ -613,8 +624,8 @@
             !(normalizeSongPart(item.title) === titleNorm && normalizeSongPart(item.artist) === artistNorm)
         );
         filtered.push({
-            title: String(musicInfo.title),
-            artist: String(musicInfo.artist || ''),
+            title: stripBrokenLinkDebris(musicInfo.title),
+            artist: stripBrokenLinkDebris(musicInfo.artist || ''),
             watchUrl: videoInfo?.watchUrl || '',
             playedAt: Date.now(),
         });
@@ -656,16 +667,8 @@
         saveSettingsDebounced();
     }
 
-    function buildSearchUrl(queryText) {
-        const cleaned = String(queryText || '').trim() || 'music';
-        return '[https://music.youtube.com/search?q=](https://music.youtube.com/search?q=)' + encodeURIComponent(cleaned);
-    }
-
     async function searchYouTube(musicInfo, rawApiKeys) {
-        const queryText = [musicInfo?.title, musicInfo?.artist]
-            .map(v => String(v || '').trim())
-            .filter(Boolean)
-            .join(' ');
+        const queryText = stripBrokenLinkDebris([musicInfo?.title, musicInfo?.artist].filter(Boolean).join(' '));
         const searchFallback = {
             videoId: null,
             watchUrl: buildSearchUrl(queryText),
@@ -727,11 +730,11 @@
     }
 
     function normalizeMusicUrl(rawUrl, fallbackQuery = '') {
+        const cleanQuery = stripBrokenLinkDebris(fallbackQuery);
         let cleaned = String(rawUrl || '').trim();
-        cleaned = cleaned.replace(/^\[([^\]]+)\]\([^)]+\)$/, '$1').replace(/^\[+|\]+$/g, '').trim();
 
-        if (!cleaned || cleaned === '#' || cleaned.indexOf('search?q=$') !== -1 || cleaned.indexOf('{q}') !== -1) {
-            return buildSearchUrl(fallbackQuery);
+        if (!cleaned || cleaned === '#' || /\]\s*\(\s*https?:\/\//i.test(cleaned) || cleaned.indexOf('search?q=$') !== -1 || cleaned.indexOf('{q}') !== -1) {
+            return buildSearchUrl(cleanQuery);
         }
 
         cleaned = cleaned.replace(/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/+/i, '');
@@ -750,18 +753,18 @@
                 host === 'm.youtube.com' ||
                 host === 'youtube.com' ||
                 host === 'youtu.be';
-            if (!allowed) return buildSearchUrl(fallbackQuery);
+            if (!allowed) return buildSearchUrl(cleanQuery);
             parsed.protocol = 'https:';
             return parsed.toString();
         } catch {
-            return buildSearchUrl(fallbackQuery);
+            return buildSearchUrl(cleanQuery);
         }
     }
 
     function renderCard(musicInfo, videoInfo, context, style, recordHistory = true) {
         const charName = context?.name2 || 'Character';
         const cardId = 'cmp-card-' + Date.now();
-        const fallbackQuery = [musicInfo?.title, musicInfo?.artist].filter(Boolean).join(' ');
+        const fallbackQuery = stripBrokenLinkDebris([musicInfo?.title, musicInfo?.artist].filter(Boolean).join(' '));
         const watchUrl = normalizeMusicUrl(videoInfo?.watchUrl, fallbackQuery);
         const thumb = videoInfo?.thumbnail || null;
 
@@ -771,8 +774,8 @@
         const playBtn = '<button class="music-card-play" data-url="' + escapeHtml(watchUrl) + '" data-query="' + escapeHtml(fallbackQuery) + '" title="Open in YouTube Music">▶</button>';
         const controls = '<div class="music-card-controls">' + historyBtn + playBtn + minBtn + closeBtn + '</div>';
 
-        const titleEsc = escapeHtml(musicInfo?.title || '');
-        const artistEsc = escapeHtml(musicInfo?.artist || '');
+        const titleEsc = escapeHtml(stripBrokenLinkDebris(musicInfo?.title || ''));
+        const artistEsc = escapeHtml(stripBrokenLinkDebris(musicInfo?.artist || ''));
         const thumbEsc = thumb ? escapeHtml(String(thumb).trim()) : '';
         let card = '';
 
@@ -836,9 +839,9 @@
         const songs = getRecentSongs(10);
         const list = songs.length
             ? songs.map((song, idx) => {
-                const query = [song?.title, song?.artist].filter(Boolean).join(' ');
+                const query = stripBrokenLinkDebris([song?.title, song?.artist].filter(Boolean).join(' '));
                 const safeUrl = normalizeMusicUrl(song?.watchUrl, query);
-                return '<a class="cmp-history-item" href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer"><span class="cmp-history-num">' + (idx + 1) + '</span><span><b>' + escapeHtml(song?.title || '') + '</b><small>' + escapeHtml(song?.artist || '') + '</small></span></a>';
+                return '<a class="cmp-history-item" href="' + escapeHtml(safeUrl) + '" target="_blank" rel="noopener noreferrer"><span class="cmp-history-num">' + (idx + 1) + '</span><span><b>' + escapeHtml(stripBrokenLinkDebris(song?.title || '')) + '</b><small>' + escapeHtml(stripBrokenLinkDebris(song?.artist || '')) + '</small></span></a>';
             }).join('')
             : '<div class="cmp-history-empty">No tracks recommended yet.</div>';
         $('.cmp-history-popover').remove();
