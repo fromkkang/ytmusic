@@ -1,6 +1,6 @@
 /**
  * Character Music Player (YT Music)
- * v3.1 - Silent API fallback, multi-key rotation, album cover, watch?v= direct link
+ * v3.2 - Full file, safe URL normalization, album cover preserved, multi-key rotation, silent fallback
  */
 
 (async function () {
@@ -222,8 +222,9 @@
             $(document.body).append('<div id="cmp-minimized-btn"><i class="fa-solid fa-music"></i> Music</div>');
         }
 
+        bindCardEvents();
         eventSource.on(event_types.MESSAGE_RECEIVED, onMessageReceived);
-        console.log(`[${EXTENSION_NAME}] Loaded v3.1 ✅`);
+        console.log(`[${EXTENSION_NAME}] Loaded v3.2 ✅`);
     }
 
     function getConnectionProfiles() {
@@ -717,47 +718,83 @@ Reply with JSON only. No markdown or extra text.
         return searchFallback;
     }
 
+    function normalizeMusicUrl(rawUrl, fallbackQuery = '') {
+        let cleaned = String(rawUrl || '').trim();
+        cleaned = cleaned.replace(/^\[([^\]]+)\]\([^)]+\)$/, '$1').replace(/^\[+|\]+$/g, '').trim();
+
+        const buildSearch = () => {
+            const q = encodeURIComponent(String(fallbackQuery || 'music').trim() || 'music');
+            return `[https://music.youtube.com/search?q=$](https://music.youtube.com/search?q=$){q}`;
+        };
+
+        if (!cleaned || cleaned === '#') return buildSearch();
+
+        cleaned = cleaned.replace(/^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?\/+/i, '');
+        if (cleaned.startsWith('//')) cleaned = `https:${cleaned}`;
+        if (!/^https?:\/\//i.test(cleaned)) {
+            cleaned = `https://${cleaned.replace(/^\/+/, '')}`;
+        }
+
+        try {
+            const parsed = new URL(cleaned);
+            const host = parsed.hostname.toLowerCase();
+            const allowed =
+                host === 'music.youtube.com' ||
+                host.endsWith('.music.youtube.com') ||
+                host === '[www.youtube.com](https://www.youtube.com)' ||
+                host === 'm.youtube.com' ||
+                host === 'youtube.com' ||
+                host === 'youtu.be';
+            if (!allowed) return buildSearch();
+            parsed.protocol = 'https:';
+            return parsed.toString();
+        } catch {
+            return buildSearch();
+        }
+    }
+
     function renderCard(musicInfo, videoInfo, context, style, recordHistory = true) {
-        const charName = context.name2 || 'Character';
+        const charName = context?.name2 || 'Character';
         const cardId = `cmp-card-${Date.now()}`;
-        const watchUrl = videoInfo?.watchUrl || '[https://music.youtube.com](https://music.youtube.com)';
+        const fallbackQuery = [musicInfo?.title, musicInfo?.artist].filter(Boolean).join(' ');
+        const watchUrl = normalizeMusicUrl(videoInfo?.watchUrl, fallbackQuery);
         const thumb = videoInfo?.thumbnail || null;
 
         const historyBtn = `<button class="music-card-history" title="Recent tracks" aria-label="Recent tracks"><i class="fa-solid fa-clock-rotate-left"></i></button>`;
         const minBtn = `<button class="music-card-minimize" title="Minimize">−</button>`;
         const closeBtn = `<button class="music-card-close" data-id="${cardId}" title="Close">✕</button>`;
-        const playBtn = `<button class="music-card-play" data-url="${escapeHtml(watchUrl)}" title="Open in YouTube Music">▶</button>`;
+        const playBtn = `<button class="music-card-play" data-url="${escapeHtml(watchUrl)}" data-query="${escapeHtml(fallbackQuery)}" title="Open in YouTube Music">▶</button>`;
         const controls = `<div class="music-card-controls">${historyBtn}${playBtn}${minBtn}${closeBtn}</div>`;
 
-        const titleEsc = escapeHtml(musicInfo.title);
-        const artistEsc = escapeHtml(musicInfo.artist);
-        const thumbEsc = thumb ? escapeHtml(thumb) : '';
+        const titleEsc = escapeHtml(musicInfo?.title || '');
+        const artistEsc = escapeHtml(musicInfo?.artist || '');
+        const thumbEsc = thumb ? escapeHtml(String(thumb).trim()) : '';
         let card = '';
 
         if (style === 'chip') {
-            const artHtml = thumb
+            const artHtml = thumbEsc
                 ? `<img class="chip-cover" src="${thumbEsc}" alt="" />`
                 : `<span class="chip-dot"></span>`;
             card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-chip">${artHtml}<div class="chip-info"><span class="chip-title">${titleEsc}</span><span class="chip-sep">·</span><span class="chip-artist">${artistEsc}</span></div>${controls}</div></div>`;
         } else if (style === 'strip') {
-            const artHtml = thumb
+            const artHtml = thumbEsc
                 ? `<img class="strip-cover" src="${thumbEsc}" alt="" />`
                 : `<div class="strip-bar"></div>`;
             card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-strip">${artHtml}<div class="strip-info"><div class="strip-title">${titleEsc}</div><div class="strip-artist">${artistEsc}</div></div>${controls}</div></div>`;
         } else if (style === 'cassette') {
             card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-cassette"><div class="cassette-reel cassette-reel-left"></div><div class="cassette-info"><div class="cassette-label">MIXTAPE</div><div class="cassette-title">${titleEsc}</div><div class="cassette-artist">${artistEsc}</div></div><div class="cassette-reel cassette-reel-right"></div>${controls}</div></div>`;
         } else if (style === 'minimal') {
-            const artHtml = thumb
+            const artHtml = thumbEsc
                 ? `<img class="minimal-cover" src="${thumbEsc}" alt="" />`
                 : `<div class="minimal-cover minimal-cover-placeholder"><i class="fa-solid fa-music"></i></div>`;
             card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-minimal">${artHtml}<div class="minimal-info"><div class="minimal-title">${titleEsc}</div><div class="minimal-artist">${artistEsc}</div></div>${controls}</div></div>`;
         } else if (style === 'neon') {
-            const artHtml = thumb
+            const artHtml = thumbEsc
                 ? `<img class="aurora-cover" src="${thumbEsc}" alt="" />`
                 : `<div class="aurora-cover aurora-cover-placeholder"><i class="fa-solid fa-music"></i></div>`;
             card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-aurora"><div class="aurora-art">${artHtml}</div><div class="aurora-info"><div class="aurora-label"><span></span> NOW PLAYING</div><div class="aurora-title">${titleEsc}</div><div class="aurora-artist">${artistEsc}</div></div>${controls}</div></div>`;
         } else if (style === 'deck') {
-            const artHtml = thumb
+            const artHtml = thumbEsc
                 ? `<img class="studio-cover" src="${thumbEsc}" alt="" />`
                 : `<div class="studio-cover studio-cover-placeholder"><i class="fa-solid fa-compact-disc"></i></div>`;
             card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-studio"><div class="studio-art">${artHtml}<div class="studio-vinyl"></div></div><div class="studio-info"><div class="studio-label">SELECTED TRACK</div><div class="studio-title">${titleEsc}</div><div class="studio-artist">${artistEsc}</div></div>${controls}</div></div>`;
@@ -766,12 +803,12 @@ Reply with JSON only. No markdown or extra text.
         } else if (style === 'text') {
             card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-airpods"><div class="airpods-icon"><i class="fa-solid fa-headphones"></i></div><div class="airpods-screen"><div class="airpods-text"><b>${titleEsc}</b> — ${artistEsc}</div></div>${controls}</div></div>`;
         } else if (style === 'mini') {
-            const artHtml = thumb
+            const artHtml = thumbEsc
                 ? `<img class="lp-cover" src="${thumbEsc}" alt="" />`
                 : `<div class="lp-cover placeholder"><i class="fa-solid fa-music"></i></div>`;
             card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card-lp"><div class="lp-container">${artHtml}<div class="lp-hole"></div></div><div class="lp-info"><div class="lp-title">${titleEsc}</div><div class="lp-artist">${artistEsc}</div></div>${controls}</div></div>`;
         } else {
-            const artHtml = thumb
+            const artHtml = thumbEsc
                 ? `<img class="music-card-thumbnail" src="${thumbEsc}" alt="" />`
                 : `<div class="music-card-thumbnail-placeholder"><i class="fa-solid fa-music"></i></div>`;
             card = `<div class="music-card-wrapper" id="${cardId}"><div class="music-card">${artHtml}<div class="music-card-info"><div class="music-card-label">${escapeHtml(charName)} · NOW PLAYING</div><div class="music-card-title">${titleEsc}</div><div class="music-card-artist">${artistEsc}</div></div>${controls}</div></div>`;
@@ -787,13 +824,17 @@ Reply with JSON only. No markdown or extra text.
             .css({ display: 'flex', visibility: 'visible', opacity: 1 })
             .show();
 
-        if (recordHistory) rememberSong(musicInfo, videoInfo);
+        if (recordHistory) rememberSong({ ...musicInfo, title: musicInfo?.title || '', artist: musicInfo?.artist || '' }, { ...videoInfo, watchUrl });
     }
 
     function renderHistoryPopover() {
         const songs = getRecentSongs(10);
         const list = songs.length
-            ? songs.map((song, idx) => `<a class="cmp-history-item" href="${escapeHtml(song.watchUrl || '#')}" target="_blank" rel="noopener noreferrer"><span class="cmp-history-num">${idx + 1}</span><span><b>${escapeHtml(song.title)}</b><small>${escapeHtml(song.artist)}</small></span></a>`).join('')
+            ? songs.map((song, idx) => {
+                const query = [song?.title, song?.artist].filter(Boolean).join(' ');
+                const safeUrl = normalizeMusicUrl(song?.watchUrl, query);
+                return `<a class="cmp-history-item" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer"><span class="cmp-history-num">${idx + 1}</span><span><b>${escapeHtml(song?.title || '')}</b><small>${escapeHtml(song?.artist || '')}</small></span></a>`;
+            }).join('')
             : '<div class="cmp-history-empty">No tracks recommended yet.</div>';
         $('.cmp-history-popover').remove();
         $('#cmp-floating-container').append(`<div class="cmp-history-popover"><div class="cmp-history-heading">Recent Tracks <span>Last 10</span></div>${list}</div>`);
@@ -808,58 +849,52 @@ Reply with JSON only. No markdown or extra text.
         return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     }
 
-    $(document).on('click', '.music-card-close', function () {
-        const cardId = $(this).attr('data-id');
-        $('.cmp-history-popover').remove();
-        $(`#${cardId}`).fadeOut(180, function () { $(this).remove(); });
-        $('#cmp-minimized-btn').hide();
-        $('#cmp-floating-container').hide();
-    });
-
-    $(document).on('click', '.music-card-minimize', function () {
-        $('.cmp-history-popover').remove();
-        $('#cmp-floating-container').fadeOut(180, function () {
-            $('#cmp-minimized-btn').fadeIn(180);
+    function bindCardEvents() {
+        $(document).off('click.cmpClose').on('click.cmpClose', '.music-card-close', function () {
+            const cardId = $(this).attr('data-id');
+            $('.cmp-history-popover').remove();
+            $(`#${cardId}`).fadeOut(180, function () { $(this).remove(); });
+            $('#cmp-minimized-btn').hide();
+            $('#cmp-floating-container').hide();
         });
-    });
 
-    $(document).on('click', '.music-card-play', function (event) {
-        event.preventDefault();
-        event.stopPropagation();
-
-        const rawUrl = String($(this).attr('data-url') || '').trim();
-        let targetUrl = '[https://music.youtube.com](https://music.youtube.com)';
-
-        try {
-            const parsed = new URL(rawUrl, '[https://music.youtube.com](https://music.youtube.com)');
-            if (parsed.hostname === 'music.youtube.com' || parsed.hostname.endsWith('.music.youtube.com')) {
-                targetUrl = parsed.toString();
-            }
-        } catch {
-            targetUrl = '[https://music.youtube.com](https://music.youtube.com)';
-        }
-
-        const link = document.createElement('a');
-        link.href = targetUrl;
-        link.target = '_blank';
-        link.rel = 'noopener noreferrer';
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-    });
-
-    $(document).on('click', '.music-card-history', function (event) {
-        event.stopPropagation();
-        const popover = $('.cmp-history-popover');
-        if (popover.length) popover.remove();
-        else renderHistoryPopover();
-    });
-
-    $(document).on('click', '#cmp-minimized-btn', function () {
-        $(this).fadeOut(180, function () {
-            $('#cmp-floating-container').css('display', 'flex').hide().fadeIn(180);
+        $(document).off('click.cmpMin').on('click.cmpMin', '.music-card-minimize', function () {
+            $('.cmp-history-popover').remove();
+            $('#cmp-floating-container').fadeOut(180, function () {
+                $('#cmp-minimized-btn').fadeIn(180);
+            });
         });
-    });
+
+        $(document).off('click.cmpPlay').on('click.cmpPlay', '.music-card-play', function (event) {
+            event.preventDefault();
+            event.stopPropagation();
+
+            const rawUrl = $(this).attr('data-url');
+            const fallbackQuery = $(this).attr('data-query') || '';
+            const targetUrl = normalizeMusicUrl(rawUrl, fallbackQuery);
+
+            const link = document.createElement('a');
+            link.href = targetUrl;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+        });
+
+        $(document).off('click.cmpHistory').on('click.cmpHistory', '.music-card-history', function (event) {
+            event.stopPropagation();
+            const popover = $('.cmp-history-popover');
+            if (popover.length) popover.remove();
+            else renderHistoryPopover();
+        });
+
+        $(document).off('click.cmpMinBtn').on('click.cmpMinBtn', '#cmp-minimized-btn', function () {
+            $(this).fadeOut(180, function () {
+                $('#cmp-floating-container').css('display', 'flex').hide().fadeIn(180);
+            });
+        });
+    }
 
     initExtension();
 })();
